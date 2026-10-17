@@ -1,6 +1,12 @@
 import AppKit
 
-/// جلسة Claude Code شغالة في التيرمنال، بتتحدّث من الـ hooks
+enum AgentProvider: String, Codable {
+    case claude, codex
+
+    var title: String { self == .claude ? tr("كلود", "Claude") : "Codex" }
+}
+
+/// جلسة Claude Code أو Codex CLI شغالة في التيرمنال، بتتحدّث من الـ hooks
 struct ClaudeSession: Identifiable, Codable, Equatable {
     enum State: String, Codable { case idle, working, waiting, done, failed }
 
@@ -16,6 +22,10 @@ struct ClaudeSession: Identifiable, Codable, Equatable {
     var summary: String?
     /// قايمة مهام كلود (TaskCreate/TaskUpdate أو TodoWrite). optional عشان sessions.json القديم يتقري
     var tasks: [TaskItem]?
+    /// nil في بيانات الجلسات القديمة يعني Claude
+    var agent: AgentProvider? = nil
+
+    var provider: AgentProvider { agent ?? .claude }
 
     struct TaskItem: Codable, Equatable {
         var id: String
@@ -40,7 +50,7 @@ struct ClaudeSession: Identifiable, Codable, Equatable {
         case .waiting: return message ?? tr("مستنيك توافق", "Waiting for you")
         case .working: return tool ?? prompt ?? tr("بيفكّر…", "Thinking…")
         case .done: return summary ?? prompt.map { tr("خلص: \($0)", "Done: \($0)") } ?? tr("خلص ✓", "Done ✓")
-        case .idle: return tr("جاهز", "Ready")
+        case .idle: return message ?? tr("جاهز", "Ready")
         case .failed: return message ?? tr("وقف بسبب error", "Stopped on an error")
         }
     }
@@ -68,7 +78,7 @@ struct AskQuestion: Equatable {
     let options: [Option]
 }
 
-/// كلود مستني موافقتك على أداة، والـ hook واقف مستني الرد
+/// مساعد مستني موافقتك على أداة، والـ hook واقف مستني الرد
 struct PermissionAsk: Identifiable, Equatable {
     let id: String          // اسم ملف الرد
     let sessionId: String
@@ -79,11 +89,14 @@ struct PermissionAsk: Identifiable, Equatable {
     var questions: [AskQuestion] = []   // مش فاضية = كلود بيسألك مش بيستأذن
     var input = Data()                  // الـ tool_input الأصلي، بنرجّعه ومعاه الإجابات
     var key = ""                        // اسم الأداة + مدخلاتها، عشان نعرف نتيجتها لما توصل
+    var provider: AgentProvider = .claude
 }
 
 final class ClaudeStore: ObservableObject {
     @Published private(set) var sessions: [ClaudeSession] = []
     @Published private(set) var asks: [PermissionAsk] = []
+    @Published private(set) var claudeEnabled = true
+    @Published private(set) var codexEnabled = true
     @Published private(set) var usage5h: UsageWindow?
     @Published private(set) var usageWeek: UsageWindow?
     /// آخر مرة الـ status line كتب الأرقام (بيتحدّث بس وفيه جلسة شغالة)
@@ -100,13 +113,20 @@ final class ClaudeStore: ObservableObject {
     private let stateFile = base.appendingPathComponent("sessions.json")
     private let replies = base.appendingPathComponent("replies")
     private var lastPrune = Date.distantPast
+    @Published private(set) var codexHooksInstalled = false
+
+    private static func disabledFile(_ provider: AgentProvider) -> URL {
+        base.appendingPathComponent(provider.rawValue + ".disabled")
+    }
 
     init() {
+        claudeEnabled = !FileManager.default.fileExists(atPath: Self.disabledFile(.claude).path)
+        codexEnabled = !FileManager.default.fileExists(atPath: Self.disabledFile(.codex).path)
         defer { checkHooks() }
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         if let d = try? Data(contentsOf: stateFile),
            let s = try? JSONDecoder().decode([ClaudeSession].self, from: d) {
-            sessions = s.filter(isAlive)
+            sessions = s.filter(isAlive).filter { isEnabled($0.provider) }
         }
     }
 
@@ -139,10 +159,42 @@ final class ClaudeStore: ObservableObject {
 
     @Published private(set) var hooksInstalled = false
 
+    private func isEnabled(_ provider: AgentProvider) -> Bool {
+        provider == .claude ? claudeEnabled : codexEnabled
+    }
+
+    func setClaudeEnabled(_ enabled: Bool) { setEnabled(enabled, provider: .claude) }
+    func setCodexEnabled(_ enabled: Bool) { setEnabled(enabled, provider: .codex) }
+
+    private func setEnabled(_ enabled: Bool, provider: AgentProvider) {
+        let file = Self.disabledFile(provider)
+        do {
+            if enabled {
+                if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            } else if !FileManager.default.fileExists(atPath: file.path) {
+                try Data("disabled".utf8).write(to: file, options: .atomic)
+            }
+        } catch { return }
+
+        let actual = !FileManager.default.fileExists(atPath: file.path)
+        guard actual == enabled else { return }
+        if provider == .claude { claudeEnabled = actual } else { codexEnabled = actual }
+        guard !actual else { return }
+        asks.removeAll { $0.provider == provider }
+        sessions.removeAll { $0.provider == provider }
+        save()
+    }
+
     private func checkHooks() {
+        claudeEnabled = isEnabled(.claude)
+        codexEnabled = isEnabled(.codex)
         let p = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".claude/settings.json")
         let ok = (try? String(contentsOf: p, encoding: .utf8))?.contains(".notchrobot/hook.sh") ?? false
         if ok != hooksInstalled { hooksInstalled = ok }
+
+        let codex = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".codex/hooks.json")
+        let codexOK = (try? String(contentsOf: codex, encoding: .utf8))?.contains(".notchrobot/codex-hook.sh") ?? false
+        if codexOK != codexHooksInstalled { codexHooksInstalled = codexOK }
     }
 
     func poll() {
@@ -167,7 +219,14 @@ final class ClaudeStore: ObservableObject {
             let pid = Int32(header.first ?? "") ?? 0
             let terminal = header.count > 1 && header[1] != "-" ? String(header[1]) : nil
             let hookPid = header.count > 2 ? Int32(header[2]) ?? 0 : 0
-            guard let j = try? JSONSerialization.jsonObject(with: data[(nl + 1)...]) as? [String: Any] else { continue }
+            let provider: AgentProvider = header.count > 3 && header[3] == "codex" ? .codex : .claude
+            guard isEnabled(provider) else { continue }
+            guard var j = try? JSONSerialization.jsonObject(with: data[(nl + 1)...]) as? [String: Any] else { continue }
+            if provider == .codex {
+                guard let id = j["session_id"] as? String else { continue }
+                j["session_id"] = "codex:\(id)"
+                j["notchrobot_agent"] = AgentProvider.codex.rawValue
+            }
             let fresh = Date().timeIntervalSince(mtime) < 10
             if j["hook_event_name"] as? String == "PermissionRequest", hookPid > 1 {
                 addAsk(j, id: url.deletingPathExtension().lastPathComponent, hookPid: hookPid, dict: dict)
@@ -211,12 +270,15 @@ final class ClaudeStore: ObservableObject {
             asks.removeAll { $0.sessionId == sid && $0.key == k }
         }
         // الدور خلص أو كتبت رسالة جديدة → مفيش طلب مستني
-        if ["Stop", "StopFailure", "UserPromptSubmit"].contains(event) {
+        if ["Stop", "StopFailure", "UserPromptSubmit", "Interrupt"].contains(event) {
             asks.removeAll { $0.sessionId == sid }
         }
 
         let now = Date()
-        var s = dict[sid] ?? ClaudeSession(id: sid, cwd: "", state: .idle, pid: pid, terminal: nil, updated: now)
+        let agent = AgentProvider(rawValue: j["notchrobot_agent"] as? String ?? "") ?? .claude
+        var s = dict[sid] ?? ClaudeSession(id: sid, cwd: "", state: .idle, pid: pid, terminal: nil, updated: now,
+                                           agent: agent)
+        s.agent = agent
         if let cwd = j["cwd"] as? String { s.cwd = cwd }
         if pid > 1 { s.pid = pid }
         if let t = terminal, !t.isEmpty { s.terminal = t }
@@ -250,7 +312,12 @@ final class ClaudeStore: ObservableObject {
             s.message = short(msg, 70)
         case "PermissionRequest":
             s.state = .waiting
-            s.message = tr("عايز يستخدم \(j["tool_name"] as? String ?? "أداة")", "Wants to use \(j["tool_name"] as? String ?? "a tool")")
+            s.message = tr("\(s.provider.title) عايز يستخدم \(j["tool_name"] as? String ?? "أداة")",
+                           "\(s.provider.title) wants to use \(j["tool_name"] as? String ?? "a tool")")
+        case "Interrupt":
+            s.state = .idle
+            s.tool = nil
+            s.message = tr("وقف مؤقتًا", "Interrupted")
         case "PostToolUseFailure":
             s.state = .working
             s.message = nil
@@ -375,6 +442,7 @@ final class ClaudeStore: ObservableObject {
         let detail: String
         switch tool {
         case "Bash": detail = input["command"] as? String ?? ""
+        case "apply_patch": detail = input["command"] as? String ?? input["description"] as? String ?? ""
         case "Edit", "Write", "MultiEdit", "Read", "NotebookEdit": detail = input["file_path"] as? String ?? ""
         case "WebFetch": detail = input["url"] as? String ?? ""
         default:
@@ -383,7 +451,8 @@ final class ClaudeStore: ObservableObject {
         }
         let cwd = j["cwd"] as? String ?? dict[sid]?.cwd ?? ""
         var ask = PermissionAsk(id: id, sessionId: sid, project: (cwd as NSString).lastPathComponent,
-                                tool: tool, detail: String(detail.prefix(400)), hookPid: hookPid)
+                                tool: tool, detail: String(detail.prefix(400)), hookPid: hookPid,
+                                provider: AgentProvider(rawValue: j["notchrobot_agent"] as? String ?? "") ?? .claude)
         ask.key = Self.key(j)
         if tool == "AskUserQuestion" {
             ask.questions = (input["questions"] as? [[String: Any]] ?? []).compactMap { q in
@@ -413,7 +482,7 @@ final class ClaudeStore: ObservableObject {
         case .deny:
             json = #"{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user denied this from the NotchRobot notch."}}}"#
         case .terminal:
-            json = ""   // من غير قرار → كلود يسأل في التيرمنال عادي
+            json = ""   // من غير قرار → Codex أو Claude يعرض طلبه في التيرمنال
         case .answers(let answers):
             var input = (try? JSONSerialization.jsonObject(with: ask.input)) as? [String: Any] ?? [:]
             input["answers"] = answers
@@ -459,6 +528,7 @@ final class ClaudeStore: ObservableObject {
         case "Read", "Edit", "Write", "MultiEdit", "NotebookEdit":
             arg = (i["file_path"] as? String).map { ($0 as NSString).lastPathComponent }
         case "Grep", "Glob": arg = i["pattern"] as? String
+        case "apply_patch": arg = i["command"] as? String
         case "WebFetch": arg = i["url"] as? String
         case "WebSearch": arg = i["query"] as? String
         case "Agent", "Task": arg = i["description"] as? String

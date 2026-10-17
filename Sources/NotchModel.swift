@@ -44,13 +44,13 @@ struct Activity: Equatable {
     var progress: Double? = nil
 }
 
-/// صوت مختلف لكل حالة من حالات كلود، وتقدر تغيّره من الإعدادات
+/// صوت مختلف لحالات المساعد، وتقدر تغيّره من الإعدادات
 enum SoundEvent: String, CaseIterable {
     case waiting, done, error
     var title: String {
         switch self {
-        case .waiting: return tr("كلود مستنيك", "Claude is waiting")
-        case .done: return tr("كلود خلص", "Claude is done")
+        case .waiting: return tr("المساعد مستنيك", "Assistant is waiting")
+        case .done: return tr("المساعد خلص", "Assistant finished")
         case .error: return tr("حصل error", "Error")
         }
     }
@@ -67,6 +67,7 @@ enum SoundEvent: String, CaseIterable {
 }
 
 let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+let codexBlue = Color(red: 0.42, green: 0.62, blue: 0.98)
 
 /// ألوان iOS في الوضع الغامق (زي الـ Dynamic Island وقوايم الإعدادات)
 enum Theme {
@@ -206,12 +207,12 @@ final class NotchModel: ObservableObject {
 
     var timerActive: Bool { timerEnd != nil || timerPausedLeft != nil }
 
-    var hasClaudeBadge: Bool { !claude.sessions.isEmpty }
+    var hasAgentBadge: Bool { !claude.sessions.isEmpty }
 
     var rightWingWidth: CGFloat {
         var items: [CGFloat] = []
         if voice.active { items.append(30) }
-        if hasClaudeBadge { items.append(34) }
+        if hasAgentBadge { items.append(34) }
         if timerActive { items.append(58) }
         if media.isPlaying { items.append(20) }
         if lowBattery { items.append(26) }
@@ -286,6 +287,9 @@ final class NotchModel: ObservableObject {
     }
 
     private func claudeChanged(_ s: ClaudeSession) {
+        let provider = s.provider
+        let name = provider.title
+        let color = provider == .codex ? codexBlue : claudeOrange
         switch s.state {
         case .waiting where claude.asks.contains { $0.sessionId == s.id }:
             // الكارت نفسه هو التنبيه
@@ -294,11 +298,11 @@ final class NotchModel: ObservableObject {
         case .waiting:
             tab = .claude
             flash(.surprised, for: 1.5)
-            show(Banner(icon: "exclamationmark.bubble.fill", text: tr("كلود محتاجك في \(s.project)", "Claude needs you in \(s.project)"), color: claudeOrange),
+            show(Banner(icon: "exclamationmark.bubble.fill", text: tr("\(name) محتاجك في \(s.project)", "\(name) needs you in \(s.project)"), color: color),
                  sound: sound(.waiting), seconds: 6)
         case .done:
             flash(.happy)
-            show(Banner(icon: "checkmark.circle.fill", text: tr("كلود خلص في \(s.project) ✨", "Claude finished in \(s.project) ✨"), color: .green,
+            show(Banner(icon: "checkmark.circle.fill", text: tr("\(name) خلص في \(s.project) ✨", "\(name) finished in \(s.project) ✨"), color: .green,
                         detail: s.summary),
                  sound: sound(.done), seconds: s.summary == nil ? 4 : 8)
         default: break

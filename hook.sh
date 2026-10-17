@@ -1,6 +1,7 @@
 #!/bin/sh
 # NotchRobot ← Claude Code hook
 # بيحط الـ event في inbox والتطبيق يقراه. ممنوع يطبع أي حاجة على stdout (غير رد الإذن)، ولازم exit 0.
+[ -f "$HOME/.notchrobot/claude.disabled" ] && exit 0
 pgrep -qx NotchRobot 2>/dev/null || exit 0
 d="$HOME/.notchrobot/inbox"
 r="$HOME/.notchrobot/replies"
@@ -25,6 +26,7 @@ if grep -q '"hook_event_name" *: *"PermissionRequest"' "$f.json" 2>/dev/null; th
       rm -f "$r/$id.json"
       exit 0
     fi
+    [ -f "$HOME/.notchrobot/claude.disabled" ] && exit 0
     pgrep -qx NotchRobot 2>/dev/null || exit 0
     sleep 0.25
     i=$((i + 1))

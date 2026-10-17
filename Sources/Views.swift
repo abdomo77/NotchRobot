@@ -182,16 +182,17 @@ struct ClaudeBadge: View {
     @ObservedObject var m: NotchModel
     var body: some View {
         let c = m.claude
+        let color = c.sessions.first?.provider == .codex ? codexBlue : claudeOrange
         HStack(spacing: 3) {
             if !c.waiting.isEmpty {
-                AnimatedSymbol(name: "exclamationmark.bubble.fill", color: claudeOrange, motion: .pulse)
+                AnimatedSymbol(name: "exclamationmark.bubble.fill", color: color, motion: .pulse)
             } else if !c.working.isEmpty {
-                AnimatedSymbol(name: "sparkle", color: claudeOrange, motion: .spin)
+                AnimatedSymbol(name: "sparkle", color: color, motion: .spin)
                 if c.working.count > 1 {
-                    Text("\(c.working.count)").foregroundStyle(claudeOrange)
+                    Text("\(c.working.count)").foregroundStyle(color)
                 } else if let p = c.working[0].progress {
                     // تقدم قايمة المهام
-                    ProgressRing(progress: Double(p.done) / Double(max(p.total, 1)), color: claudeOrange)
+                    ProgressRing(progress: Double(p.done) / Double(max(p.total, 1)), color: color)
                 }
             } else if c.recentlyDone {
                 AnimatedSymbol(name: "checkmark.circle.fill", color: Theme.green, motion: .still)
@@ -231,7 +232,7 @@ struct CollapsedContent: View {
                 if m.rightWingWidth > 0 {
                     HStack(spacing: 6) {
                         if m.voice.active { VoiceBadge(v: m.voice) }
-                        if m.hasClaudeBadge { ClaudeBadge(m: m) }
+                        if m.hasAgentBadge { ClaudeBadge(m: m) }
                         if m.timerActive {
                             let c = m.timerEnd == nil ? Theme.secondary : Theme.orange
                             HStack(spacing: 4) {
@@ -344,12 +345,13 @@ struct PermissionCard: View {
                         Text(ask.project).foregroundStyle(Theme.secondary)
                     }
                     .font(.system(size: 11, weight: .medium))
-                    Text(tr("عايز يستخدم \(ask.tool)", "Wants to use \(ask.tool)"))
+                    Text(tr("\(ask.provider.title) عايز يستخدم \(ask.tool)",
+                            "\(ask.provider.title) wants to use \(ask.tool)"))
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ask.provider == .codex ? codexBlue : Color.white)
                 }
                 .lineLimit(1)
-                AppGlyph(icon: icon)
+                AppGlyph(icon: icon, color: ask.provider == .codex ? codexBlue : claudeOrange)
             }
             Text(ask.detail.isEmpty ? ask.tool : ask.detail)
                 .font(.system(size: 11, design: .monospaced))
@@ -822,11 +824,10 @@ struct ClaudeTab: View {
     @ViewBuilder private var sessions: some View {
         if m.claude.sessions.isEmpty {
             VStack(alignment: .trailing, spacing: 6) {
-                Text(tr("مفيش جلسات كلود مفتوحة ✳️", "No Claude sessions open ✳️")).font(.system(size: 14, weight: .bold))
-                Text(m.claude.hooksInstalled
-                     ? tr("افتح claude في التيرمنال وهيظهر هنا", "Run claude in a terminal and it shows up here")
-                     : tr("الـ hooks مش متركّبة في ~/.claude/settings.json", "Hooks aren't installed in ~/.claude/settings.json"))
-                    .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                Text(tr("مفيش جلسات Claude أو Codex مفتوحة ✳️", "No Claude or Codex sessions open ✳️"))
+                    .font(.system(size: 14, weight: .bold))
+                Text(sessionsHint)
+                    .font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(2)
             }
             .foregroundStyle(.white)
             .padding(.top, 14)
@@ -840,6 +841,26 @@ struct ClaudeTab: View {
                 }
             }
         }
+    }
+
+    private var sessionsHint: String {
+        let claudeInstalled = m.claude.hooksInstalled
+        let codexInstalled = m.claude.codexHooksInstalled
+        let claude = claudeInstalled && m.claude.claudeEnabled
+        let codex = codexInstalled && m.claude.codexEnabled
+        if !claude && !codex && (claudeInstalled || codexInstalled) {
+            return tr("فعّل Claude أو Codex من الإعدادات عشان تظهر الجلسات", "Enable Claude or Codex in Settings to show sessions")
+        }
+        if claude && codex {
+            return tr("افتح claude أو codex في التيرمنال وهيظهر هنا", "Run claude or codex in a terminal and it shows up here")
+        }
+        if codex {
+            return tr("افتح codex في التيرمنال. ثبّت Claude من ./install-hooks.sh", "Run codex in a terminal. Set up Claude with ./install-hooks.sh")
+        }
+        if claude {
+            return tr("افتح claude في التيرمنال. ثبّت Codex من ./install-codex-hooks.sh", "Run claude in a terminal. Set up Codex with ./install-codex-hooks.sh")
+        }
+        return tr("ثبّت الربط من ./install-hooks.sh و ./install-codex-hooks.sh", "Set up with ./install-hooks.sh and ./install-codex-hooks.sh")
     }
 }
 
@@ -918,7 +939,12 @@ struct SessionRow: View {
             Text(ago).font(.system(size: 9)).foregroundStyle(Theme.tertiary)
                 .frame(width: 34, alignment: .leading)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(s.project).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                HStack(spacing: 5) {
+                    Text(s.project).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                    if s.provider == .codex {
+                        Text("Codex").font(.system(size: 9, weight: .semibold)).foregroundStyle(codexBlue)
+                    }
+                }
                 if let p = s.progress {
                     Text("\(p.done)/\(p.total) · \(s.activeTask ?? s.detail)")
                         .font(.system(size: 10)).foregroundStyle(Theme.secondary)
@@ -1273,8 +1299,18 @@ struct SettingsTab: View {
                 Spacer(minLength: 0)
                 Text("v\(UpdateStore.current)").foregroundStyle(Theme.tertiary)
                 Text("·").foregroundStyle(Theme.tertiary)
-                Text(m.claude.hooksInstalled ? tr("متوصل بكلود كود", "Connected to Claude Code") : tr("مش متوصل بكلود كود", "Not connected to Claude Code"))
-                Circle().fill(m.claude.hooksInstalled ? Theme.green : Theme.red).frame(width: 7, height: 7)
+                HStack(spacing: 8) {
+                    integrationToggle(tr("كلود", "Claude"),
+                                      enabled: m.claude.claudeEnabled,
+                                      installed: m.claude.hooksInstalled) {
+                        m.claude.setClaudeEnabled(!m.claude.claudeEnabled)
+                    }
+                    integrationToggle("Codex",
+                                      enabled: m.claude.codexEnabled,
+                                      installed: m.claude.codexHooksInstalled) {
+                        m.claude.setCodexEnabled(!m.claude.codexEnabled)
+                    }
+                }
             }
             .font(.system(size: 11))
             .foregroundStyle(Theme.secondary)
@@ -1285,6 +1321,37 @@ struct SettingsTab: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func integrationToggle(_ title: String, enabled: Bool, installed: Bool,
+                                   action: @escaping () -> Void) -> some View {
+        let help: String
+        if !installed {
+            help = title == "Codex"
+                ? tr("شغّل ./install-codex-hooks.sh وثق في hooks من /hooks", "Run ./install-codex-hooks.sh and trust its hooks with /hooks")
+                : tr("شغّل ./install-hooks.sh لتثبيت Claude Code", "Run ./install-hooks.sh to set up Claude Code")
+        } else if enabled {
+            help = tr("اضغط لإيقاف متابعة \(title)", "Click to pause \(title) monitoring")
+        } else {
+            help = tr("اضغط لتشغيل متابعة \(title)", "Click to resume \(title) monitoring")
+        }
+        return Button(action: action) {
+            HStack(spacing: 4) {
+                Capsule()
+                    .fill(!installed ? Theme.tertiary : enabled ? Theme.green : Theme.track)
+                    .frame(width: 24, height: 15)
+                    .overlay(alignment: installed && enabled ? .trailing : .leading) {
+                        Circle().fill(.white).frame(width: 11, height: 11).padding(2)
+                    }
+                Text(title).font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(installed ? Theme.secondary : Theme.tertiary)
+            }
+            .fixedDirection()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!installed)
+        .help(help)
     }
 
     @ViewBuilder private func updateButton(_ v: String) -> some View {
@@ -1496,7 +1563,7 @@ struct OnboardingView: View {
             Grid(horizontalSpacing: 14, verticalSpacing: 7) {
                 GridRow {
                     feature("music.note", glow, tr("المزيكا", "Music"))
-                    feature("sparkle", claudeOrange, tr("كلود كود", "Claude Code"))
+                    feature("sparkle", claudeOrange, tr("كلود وCodex", "Claude + Codex"))
                 }
                 GridRow {
                     feature("tray.fill", Theme.blue, tr("الرف و AirDrop", "Shelf & AirDrop"))
@@ -1523,10 +1590,9 @@ struct OnboardingView: View {
             hint("camera.viewfinder", tr("سكرين شوت على الرف. أول مرة الماك هيطلب إذن Screen Recording",
                                          "Screenshot to the shelf. macOS asks for Screen Recording the first time"),
                  keys: Hotkeys.screenshotKeys)
-            hint(m.claude.hooksInstalled ? "checkmark.circle.fill" : "sparkle",
-                 m.claude.hooksInstalled ? tr("متوصل بكلود كود ✓", "Connected to Claude Code ✓")
-                                         : tr("شغّل ./install-hooks.sh عشان توصّلني بكلود كود", "Run ./install-hooks.sh to connect me to Claude Code"),
-                 color: m.claude.hooksInstalled ? Theme.green : claudeOrange)
+            hint(m.claude.hooksInstalled && m.claude.codexHooksInstalled ? "checkmark.circle.fill" : "sparkle",
+                 setupText,
+                 color: m.claude.hooksInstalled && m.claude.codexHooksInstalled ? Theme.green : claudeOrange)
             HStack(spacing: 7) {
                 Spacer(minLength: 0)
                 Capsule()
@@ -1541,6 +1607,22 @@ struct OnboardingView: View {
                 Image(systemName: "power").font(.system(size: 11, weight: .semibold)).foregroundStyle(glow).frame(width: 16)
             }
         }
+    }
+
+    private var setupText: String {
+        let claude = m.claude.hooksInstalled
+        let codex = m.claude.codexHooksInstalled
+        if claude && codex {
+            return tr("Hooks كلود وCodex متسطبة ✓. فعّلها من /hooks", "Claude and Codex hooks are installed ✓. Trust them with /hooks")
+        }
+        if claude {
+            return tr("Claude متوصل. لـ Codex شغّل ./install-codex-hooks.sh ثم /hooks", "Claude is connected. For Codex, run ./install-codex-hooks.sh, then /hooks")
+        }
+        if codex {
+            return tr("Codex hooks متسطبة. فعّلها من /hooks؛ ولـ Claude شغّل ./install-hooks.sh", "Codex hooks are installed. Trust them with /hooks; for Claude, run ./install-hooks.sh")
+        }
+        return tr("اختياري: شغّل ./install-hooks.sh أو ./install-codex-hooks.sh؛ وثّق Codex من /hooks",
+                  "Optional: run ./install-hooks.sh or ./install-codex-hooks.sh; trust Codex with /hooks")
     }
 
     private func hint(_ icon: String, _ text: String, color: Color = glow, keys: [String]? = nil) -> some View {

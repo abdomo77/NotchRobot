@@ -2,6 +2,16 @@
 
 All notable changes to NotchRobot. [العربي](#بالعربي)
 
+## v2.6
+
+### New
+- **Codex CLI support.** Track Codex sessions beside Claude Code, get completion and approval alerts, and allow or deny `PermissionRequest` prompts from the notch.
+- **Integration switches.** Pause Claude Code or Codex monitoring from Settings without removing their hook configuration.
+
+### Notes
+- Codex hooks must be reviewed and trusted in Codex CLI with `/hooks` after installation.
+- Codex usage limits and task-list progress are not currently available in the notch.
+
 ## v2.5
 
 ### New
@@ -66,6 +76,12 @@ First public release.
 ---
 
 ## بالعربي
+
+### v2.6
+- **دعم Codex CLI:** متابعة جلساته جنب Claude Code، وتنبيهات الانتهاء وطلبات الموافقة، والسماح أو الرفض من النوتش.
+- **إيقاف مؤقت للتكامل:** تقدر توقف أو تشغّل متابعة Claude Code وCodex من الإعدادات من غير ما تمسح إعدادات الـ hooks.
+- بعد التسطيب، لازم تراجع وتثق في hooks بتاعة NotchRobot من أمر `/hooks` في Codex CLI.
+- استهلاك Codex وتقدم قوائم مهامه مش ظاهرين حاليًا.
 
 ### v2.5
 - **كليب بورد ذكي:** بيعرف اللينك والإيميل واللون والـ JSON ومسار الملف، وجنب كل واحد زرار: يفتح اللينك، يكتب إيميل، ينسخ اللون `rgb()`، يرتّب الـ JSON، أو يوريك الملف في Finder.

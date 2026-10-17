@@ -11,7 +11,7 @@
   <a href="https://github.com/abdomo77/NotchRobot/stargazers"><img src="https://img.shields.io/github/stars/abdomo77/NotchRobot?style=flat-square&labelColor=161b22&color=39d0d8" alt="GitHub stars"></a>
 </p>
 
-**A little robot that lives in your MacBook's notch — and keeps an eye on Claude Code for you.**
+**A little robot that lives in your MacBook's notch — and keeps an eye on Claude Code and Codex CLI for you.**
 
 [Download](https://github.com/abdomo77/NotchRobot/releases/latest) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [العربي](#بالعربي)
 
@@ -28,19 +28,20 @@
 ## Features
 
 - **Looks like the Dynamic Island.** A pill that springs open into a rounded island, with SF Pro, iOS colors, and blur transitions.
-- **Claude Code in the notch.** See every running `claude` session (working, waiting, or done), and click one to jump to its terminal tab (Terminal and iTerm2).
-- **Approve or deny from the notch.** When Claude asks for permission to use a tool, you can **Allow**, **Deny**, or send it back to the terminal without leaving what you're doing. The card stays until you answer, even while Claude runs other tools or subagents.
+- **Claude Code and Codex CLI in the notch.** See their running sessions (working, waiting, or done), and click one to jump to its terminal tab (Terminal and iTerm2).
+- **Approve or deny from the notch.** When Claude or Codex asks for permission to use a tool, you can **Allow**, **Deny**, or send the request back to its normal terminal prompt without leaving what you're doing.
+- **Pause either integration.** Turn Claude Code or Codex monitoring off and back on from Settings without removing its hook setup.
 - **Answer Claude's questions.** Single-choice questions, multi-select questions, and several questions in a row (with Next / Back) all work from the notch.
 - **Account usage.** Your Claude plan's 5-hour and weekly usage, with when each one resets (Pro and Max plans). The notch warns you once when either limit reaches 90%, and tells you once when it's back.
 - **Task progress.** When Claude works through a task list, each session shows `2/4` and a progress bar, plus the task it's on now.
-- **Alerts.** A banner and a sound when Claude finishes, needs you, or hits an error, even over fullscreen apps.
+- **Alerts.** A banner and a sound when Claude or Codex finishes or needs you; Claude errors also show an alert, even over fullscreen apps.
 - **Live Activities.** When a new song starts or Claude moves on to its next task, the island stretches for a few seconds to show it. The timer and Claude's task list show a progress ring next to the notch.
 - **Now playing.** Shows the current song and artwork from Spotify, Apple Music, or YouTube, with the accent color taken from the artwork. Drag the progress bar to seek.
 - **Smart clipboard.** Keeps your last 20 copies and recognizes links, emails, colors, JSON, and file paths, with a one-click action for each (open, mail, `rgb()`, format, Finder). Pin up to 5 items you paste often.
 - **Shelf and screenshots.** Drag files onto the notch to keep them handy, or press **⌃⌥S** to grab part of the screen straight onto the shelf and your clipboard.
 - **Battery.** A filling battery when you plug in, warnings at 20% and 10%, and a red battery next to the notch when it's low.
 - **Timer, clock, and date.**
-- **Your buddy, your style.** Pick a Robot, Cat, Ghost, or Pixel character, a Dark, Glass, Neon, or Minimal notch, and one of six accent colors. Its eyes follow your mouse, and it blinks, sleeps, dances to music, and reacts to what Claude is doing.
+- **Your buddy, your style.** Pick a Robot, Cat, Ghost, or Pixel character, a Dark, Glass, Neon, or Minimal notch, and one of six accent colors. Its eyes follow your mouse, and it blinks, sleeps, dances to music, and reacts to your coding sessions.
 - **Swipe between tabs.** Swipe left or right with two fingers on the trackpad while the notch is open.
 - **English and Arabic.** It follows your Mac's language, and you can switch in Settings.
 - **Welcome tour.** A short tour the first time you open it.
@@ -67,6 +68,7 @@ See the [changelog](CHANGELOG.md) for what's new in each version.
 - An Apple Silicon Mac for the downloadable release. A built-in notch is optional. Intel builds from source have not been verified.
 - macOS 13 Ventura or later.
 - [Claude Code](https://claude.com/claude-code), for the Claude features.
+- [Codex CLI](https://developers.openai.com/codex/cli), for Codex sessions and approval cards.
 
 ## Install
 
@@ -77,11 +79,13 @@ See the [changelog](CHANGELOG.md) for what's new in each version.
    xattr -dr com.apple.quarantine /Applications/NotchRobot.app
    ```
    Or open it once, then go to **System Settings → Privacy & Security → Open Anyway**.
-4. Connect it to Claude Code by running this from the unzipped folder:
+4. Connect it to Claude Code and Codex CLI from the unzipped folder:
    ```sh
    ./install-hooks.sh
+   ./install-codex-hooks.sh
    ```
-5. Open NotchRobot, then restart any running `claude` sessions.
+5. Open NotchRobot.
+6. In Codex CLI, run `/hooks` and trust the NotchRobot hooks, then restart any running `claude` or `codex` sessions.
 
 To start NotchRobot with your Mac, turn on **Open at login** in the settings tab (or on the last page of the welcome tour).
 
@@ -96,6 +100,7 @@ git clone https://github.com/abdomo77/NotchRobot.git
 cd NotchRobot
 ./build.sh install     # builds, copies to /Applications, and launches it
 ./install-hooks.sh     # connects it to Claude Code
+./install-codex-hooks.sh # connects it to Codex CLI
 ```
 
 `./build.sh` without `install` only builds `NotchRobot.app` in the project folder.
@@ -120,6 +125,16 @@ Claude Code only shares your plan's usage with its [status line](https://code.cl
 
 If you prefer to set it up by hand, add `~/.notchrobot/hook.sh` as a `command` hook for each event above. Use `"matcher": "*"` for the tool events, and set a `timeout` of `310` for `PermissionRequest`.
 
+### Codex CLI integration
+
+`install-codex-hooks.sh` copies [`codex-hook.sh`](codex-hook.sh) to `~/.notchrobot/` and merges hooks into `~/.codex/hooks.json`. It backs up an existing file to `hooks.json.bak-notchrobot` before the first change. The hooks report session start/end, prompts, tool activity, permission requests, turn completion, and interruption.
+
+Codex requires new local hooks to be reviewed and trusted before they run. After installation, run `/hooks` in Codex CLI and trust the NotchRobot entries, then restart running Codex sessions. For `PermissionRequest`, the hook waits up to 5 minutes for an answer in the notch. **Allow** and **Deny** return a decision to Codex; **Answer in the terminal** leaves Codex's normal approval prompt in place. If NotchRobot is closed or no answer arrives, Codex falls back to that normal prompt. See the [Codex hooks documentation](https://developers.openai.com/codex/hooks) for the hook format and trust requirements.
+
+Use the Claude and Codex switches in Settings to pause either integration. This leaves its hook configuration in place and stops NotchRobot from receiving its events until re-enabled.
+
+Codex account usage and task lists are not included; the existing usage and task-progress displays come from Claude Code.
+
 ## Permissions
 
 - **Automation**: used to find the right Terminal or iTerm2 tab, and to read the YouTube tab in your browser for song artwork. macOS asks the first time.
@@ -141,21 +156,22 @@ pkill -x NotchRobot; rm -rf /Applications/NotchRobot.app ~/.notchrobot
 
 Screenshots you took are kept in `~/Pictures/NotchRobot`.
 
-Then remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.claude/settings.json`, or restore `settings.json.bak-notchrobot`.
+Then remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.claude/settings.json`, or restore `settings.json.bak-notchrobot`. For Codex, remove the `.notchrobot/codex-hook.sh` entries from `~/.codex/hooks.json`, or restore `~/.codex/hooks.json.bak-notchrobot`.
 
 ---
 
 ## بالعربي
 
-روبوت صغير بيعيش في النوتش بتاع الماك وبيتابعلك جلسات Claude Code. بيوريك كل جلسة شغالة وتوصلك منه تنبيهات لما كلود يخلص أو يحتاجك. وتقدر من النوتش توافق على طلبات الإذن أو ترفضها، وتجاوب على أسئلة كلود سواء كانت اختيار واحد أو أكتر من اختيار أو أكتر من سؤال. وبيعرض استهلاك حسابك في الـ 5 ساعات وفي الأسبوع، وتقدم المهام في كل جلسة. وكمان فيه الأغنية الشغالة، وكليب بورد ذكي بيعرف اللينكات والألوان والـ JSON وتقدر تثبّت فيه، ورف للملفات وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية. تقدر تختار شخصيتك (روبوت، قطة، شبح، بكسل) وشكل النوتش (غامق، زجاج، نيون، هادي) واللون. الواجهة بالعربي والإنجليزي، وبيحدّث نفسه لوحده لما ينزل إصدار جديد. شوف كل الجديد في [الـ Changelog](CHANGELOG.md#بالعربي).
+روبوت صغير بيعيش في النوتش بتاع الماك وبيتابعلك جلسات Claude Code وCodex CLI. بيوريك الجلسات الشغالة، وينبهك لما المساعد يخلص أو يحتاجك، وتقدر توافق أو ترفض طلبات الأدوات من النوتش. وفي Claude تقدر كمان تجاوب على الأسئلة وتشوف استهلاك الحساب وتقدم المهام. وكمان فيه الأغنية الشغالة، وكليب بورد ذكي بيعرف اللينكات والألوان والـ JSON وتقدر تثبّت فيه، ورف للملفات وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية. تقدر تختار شخصيتك (روبوت، قطة، شبح، بكسل) وشكل النوتش (غامق، زجاج، نيون، هادي) واللون. الواجهة بالعربي والإنجليزي، وبيحدّث نفسه لوحده لما ينزل إصدار جديد. شوف كل الجديد في [الـ Changelog](CHANGELOG.md#بالعربي).
 
 **التسطيب:**
 1. نزّل `NotchRobot.zip` من [آخر إصدار](https://github.com/abdomo77/NotchRobot/releases/latest) وفكّه.
 2. انقل `NotchRobot.app` لفولدر `/Applications`.
 3. شغّل الأمر ده عشان الماك يسمح بفتح التطبيق:
    `xattr -dr com.apple.quarantine /Applications/NotchRobot.app`
-4. شغّل `./install-hooks.sh` من نفس الفولدر عشان تربطه بكلود كود.
-5. افتح التطبيق، وبعدين اقفل أي جلسة `claude` شغالة وافتحها تاني.
+4. شغّل `./install-hooks.sh` و`./install-codex-hooks.sh` من نفس الفولدر.
+5. افتح NotchRobot.
+6. افتح Codex CLI واكتب `/hooks` ووافق على hooks بتاعة NotchRobot، وبعدها اقفل جلسات `claude` و`codex` الشغالة وافتحها تاني.
 
 السكرين شوت محتاج إذن **Screen Recording**، والماك هيطلبه أول مرة. ولأن التطبيق مش notarized، الماك ممكن ينسى الإذن بعد التحديث، فلو السكرين شوت وقف ادّيله الإذن تاني من **System Settings → Privacy & Security**.
 

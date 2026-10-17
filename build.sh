@@ -19,7 +19,7 @@ cat > $APP/Contents/Info.plist <<PLIST
   <key>CFBundleExecutable</key><string>NotchRobot</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleDisplayName</key><string>NotchRobot</string>
-  <key>CFBundleShortVersionString</key><string>2.5</string>
+  <key>CFBundleShortVersionString</key><string>2.6</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
@@ -31,10 +31,10 @@ PLIST
 codesign --force -s - $APP/Contents/Resources/libnowplaying.dylib
 codesign --force -s - $APP
 
-# hook بتاع Claude Code في مكان ثابت
+# scripts الـ hooks في مكان ثابت
 mkdir -p ~/.notchrobot
-cp hook.sh statusline.sh ~/.notchrobot/
-chmod +x ~/.notchrobot/hook.sh ~/.notchrobot/statusline.sh
+cp hook.sh statusline.sh codex-hook.sh ~/.notchrobot/
+chmod +x ~/.notchrobot/hook.sh ~/.notchrobot/statusline.sh ~/.notchrobot/codex-hook.sh
 echo "✅ Built $APP"
 
 # ./build.sh install → يتسطّب في /Applications ويشتغل من هناك

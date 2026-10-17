@@ -94,12 +94,12 @@ final class UpdateStore: ObservableObject {
             return fail(tr("مش قادر أكتب في \(target.deletingLastPathComponent().path)", "Can't write to \(target.deletingLastPathComponent().path)"))
         }
         // بننسخ جنبه الأول وبعدين نبدّل، عشان لو النسخ وقع في النص التطبيق القديم يفضل موجود.
-        // ومعاه hook.sh و statusline.sh الجداد لو كانوا في الـ zip
+        // ومعاه scripts الـ hooks الجداد لو كانوا في الـ zip
         let script = """
         while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
         ditto "$3" "$2.new" || exit 1
         rm -rf "$2" && mv "$2.new" "$2" || exit 1
-        for f in hook.sh statusline.sh; do
+        for f in hook.sh statusline.sh codex-hook.sh; do
           [ -f "$4/$f" ] && cp "$4/$f" "$HOME/.notchrobot/$f" && chmod +x "$HOME/.notchrobot/$f"
         done
         open "$2"
