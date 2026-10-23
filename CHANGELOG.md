@@ -2,6 +2,11 @@
 
 All notable changes to NotchRobot. [العربي](#بالعربي)
 
+## Unreleased
+
+### New
+- **Fathy.** A new selectable buddy with a teal-and-gold shell and a little fez. He shares the existing expressions and reactions to sessions, music, and mouse movement.
+
 ## v2.6
 
 ### New
@@ -76,6 +81,9 @@ First public release.
 ---
 
 ## بالعربي
+
+### قريبًا
+- **فتحي:** شخصية جديدة للاختيار، بجسم أخضر ودهبي وطربوش صغير. بيتفاعل بتعبيرات الروبوت وحركاته مع الجلسات والموسيقى وحركة الماوس.
 
 ### v2.6
 - **دعم Codex CLI:** متابعة جلساته جنب Claude Code، وتنبيهات الانتهاء وطلبات الموافقة، والسماح أو الرفض من النوتش.

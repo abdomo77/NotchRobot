@@ -41,7 +41,7 @@
 - **Shelf and screenshots.** Drag files onto the notch to keep them handy, or press **⌃⌥S** to grab part of the screen straight onto the shelf and your clipboard.
 - **Battery.** A filling battery when you plug in, warnings at 20% and 10%, and a red battery next to the notch when it's low.
 - **Timer, clock, and date.**
-- **Your buddy, your style.** Pick a Robot, Cat, Ghost, or Pixel character, a Dark, Glass, Neon, or Minimal notch, and one of six accent colors. Its eyes follow your mouse, and it blinks, sleeps, dances to music, and reacts to your coding sessions.
+- **Your buddy, your style.** Pick a Robot, Fathy, Cat, Ghost, or Pixel character, a Dark, Glass, Neon, or Minimal notch, and one of six accent colors. Fathy has a teal-and-gold shell and a little fez; every character follows your mouse, blinks, sleeps, dances to music, and reacts to your coding sessions.
 - **Swipe between tabs.** Swipe left or right with two fingers on the trackpad while the notch is open.
 - **English and Arabic.** It follows your Mac's language, and you can switch in Settings.
 - **Welcome tour.** A short tour the first time you open it.
@@ -162,7 +162,7 @@ Then remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.clau
 
 ## بالعربي
 
-روبوت صغير بيعيش في النوتش بتاع الماك وبيتابعلك جلسات Claude Code وCodex CLI. بيوريك الجلسات الشغالة، وينبهك لما المساعد يخلص أو يحتاجك، وتقدر توافق أو ترفض طلبات الأدوات من النوتش. وفي Claude تقدر كمان تجاوب على الأسئلة وتشوف استهلاك الحساب وتقدم المهام. وكمان فيه الأغنية الشغالة، وكليب بورد ذكي بيعرف اللينكات والألوان والـ JSON وتقدر تثبّت فيه، ورف للملفات وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية. تقدر تختار شخصيتك (روبوت، قطة، شبح، بكسل) وشكل النوتش (غامق، زجاج، نيون، هادي) واللون. الواجهة بالعربي والإنجليزي، وبيحدّث نفسه لوحده لما ينزل إصدار جديد. شوف كل الجديد في [الـ Changelog](CHANGELOG.md#بالعربي).
+روبوت صغير بيعيش في النوتش بتاع الماك وبيتابعلك جلسات Claude Code وCodex CLI. بيوريك الجلسات الشغالة، وينبهك لما المساعد يخلص أو يحتاجك، وتقدر توافق أو ترفض طلبات الأدوات من النوتش. وفي Claude تقدر كمان تجاوب على الأسئلة وتشوف استهلاك الحساب وتقدم المهام. وكمان فيه الأغنية الشغالة، وكليب بورد ذكي بيعرف اللينكات والألوان والـ JSON وتقدر تثبّت فيه، ورف للملفات وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية. تقدر تختار شخصيتك (روبوت، فتحي، قطة، شبح، بكسل) وشكل النوتش (غامق، زجاج، نيون، هادي) واللون. فتحي روبوت أخضر ودهبي بطربوش صغير، وبيتفاعل مع حالة جلساتك. الواجهة بالعربي والإنجليزي، وبيحدّث نفسه لوحده لما ينزل إصدار جديد. شوف كل الجديد في [الـ Changelog](CHANGELOG.md#بالعربي).
 
 **التسطيب:**
 1. نزّل `NotchRobot.zip` من [آخر إصدار](https://github.com/abdomo77/NotchRobot/releases/latest) وفكّه.

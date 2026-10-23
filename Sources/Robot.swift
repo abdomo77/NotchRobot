@@ -69,6 +69,12 @@ struct RobotEye: View {
             Capsule().fill(c)
                 .overlay(Capsule().fill(Color.black.opacity(0.75)).frame(width: w * 0.22, height: w * 1.0))
                 .frame(width: w, height: w * 1.3)
+        case .fathy:
+            Capsule().fill(c)
+                .overlay(Circle().fill(.white.opacity(0.85))
+                    .frame(width: w * 0.3, height: w * 0.3)
+                    .offset(x: w * 0.15, y: -w * 0.25))
+                .frame(width: w, height: w * 1.3)
         case .ghost:
             Ellipse().fill(c).frame(width: w * 0.9, height: w * 1.25)
         case .robot:
@@ -207,7 +213,7 @@ struct RobotFace: View {
 
     private var listening: Bool { m.mood == .listening }
 
-    /// اللي فوق الراس: إريال للروبوت، ودان للقطة، ولا حاجة للشبح (راسه نفسها أطول)
+    /// اللي فوق الراس: إريال للروبوت، طربوش لفتحي، ودان للقطة، ولا حاجة للشبح
     @ViewBuilder private func top(_ mood: Mood) -> some View {
         switch m.buddy {
         case .robot, .pixel:
@@ -222,6 +228,25 @@ struct RobotFace: View {
                 .opacity(mood == .alert && pulse ? 0.4 : 1)
                 Rectangle().fill(Color.gray).frame(width: px ? 3 : 2, height: s * 0.1)
             }
+        case .fathy:
+            ZStack(alignment: .topTrailing) {
+                FezCap()
+                    .fill(LinearGradient(colors: [Color(red: 0.82, green: 0.24, blue: 0.20), Color(red: 0.58, green: 0.10, blue: 0.12)], startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .bottom) {
+                        Capsule().fill(Color(red: 1.0, green: 0.78, blue: 0.34))
+                            .frame(height: s * 0.035).padding(.horizontal, s * 0.035)
+                    }
+                    .frame(width: s * 0.38, height: s * 0.22)
+                Circle().fill(Color(red: 1.0, green: 0.78, blue: 0.34))
+                    .frame(width: s * 0.045, height: s * 0.045)
+                    .overlay(alignment: .bottom) {
+                        Capsule().fill(Color(red: 1.0, green: 0.78, blue: 0.34))
+                            .frame(width: s * 0.018, height: s * 0.11)
+                    }
+                    .offset(x: s * 0.035, y: -s * 0.025)
+            }
+            .frame(width: s * 0.42, height: s * 0.22)
+            .offset(y: s * 0.02)
         case .cat:
             // ودانها بتنوّر وهي بتسمعك
             HStack(spacing: s * 0.42) {
@@ -250,6 +275,15 @@ struct RobotFace: View {
             RoundedRectangle(cornerRadius: s * 0.22)
                 .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.55)], startPoint: .top, endPoint: .bottom))
             RoundedRectangle(cornerRadius: s * 0.16).fill(Color(white: 0.06)).padding(s * 0.07)
+        case .fathy:
+            RoundedRectangle(cornerRadius: s * 0.24, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.34, green: 0.78, blue: 0.66), Color(red: 0.08, green: 0.43, blue: 0.38)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay {
+                    RoundedRectangle(cornerRadius: s * 0.24, style: .continuous)
+                        .strokeBorder(Color(red: 1.0, green: 0.78, blue: 0.34).opacity(0.9), lineWidth: s * 0.025)
+                }
+            RoundedRectangle(cornerRadius: s * 0.17, style: .continuous)
+                .fill(Color(red: 0.035, green: 0.075, blue: 0.07)).padding(s * 0.075)
         case .pixel:
             Rectangle().fill(Color(white: 0.72))
                 .overlay(Rectangle().strokeBorder(Color(white: 0.45), lineWidth: 3))
@@ -306,5 +340,22 @@ struct RobotFace: View {
                 .frame(width: s * 0.26, height: s * 0.1)
                 .shadow(color: ghost ? .clear : glow, radius: 3)
         }
+    }
+}
+
+/// الطربوش الصغير علامة فتحي المميزة
+struct FezCap: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + r.width * 0.08, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.20, y: r.minY),
+                       control: CGPoint(x: r.minX + r.width * 0.12, y: r.minY + r.height * 0.28))
+        p.addLine(to: CGPoint(x: r.minX + r.width * 0.80, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.92, y: r.maxY),
+                       control: CGPoint(x: r.minX + r.width * 0.88, y: r.minY + r.height * 0.28))
+        p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.08, y: r.maxY),
+                       control: CGPoint(x: r.midX, y: r.maxY + r.height * 0.08))
+        p.closeSubpath()
+        return p
     }
 }

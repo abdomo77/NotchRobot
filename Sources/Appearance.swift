@@ -15,10 +15,11 @@ enum Skin: String, CaseIterable {
 
 /// الشخصية اللي ساكنة في النوتش
 enum Buddy: String, CaseIterable {
-    case robot, cat, ghost, pixel
+    case robot, fathy, cat, ghost, pixel
     var title: String {
         switch self {
         case .robot: return tr("روبوت", "Robot")
+        case .fathy: return tr("فتحي", "Fathy")
         case .cat: return tr("قطة", "Cat")
         case .ghost: return tr("شبح", "Ghost")
         case .pixel: return tr("بكسل", "Pixel")
