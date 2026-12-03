@@ -31,14 +31,16 @@ PLIST
 codesign --force -s - $APP/Contents/Resources/libnowplaying.dylib
 codesign --force -s - $APP
 
-# scripts الـ hooks في مكان ثابت
-mkdir -p ~/.notchrobot
-cp hook.sh statusline.sh codex-hook.sh ~/.notchrobot/
-chmod +x ~/.notchrobot/hook.sh ~/.notchrobot/statusline.sh ~/.notchrobot/codex-hook.sh
 echo "✅ Built $APP"
 
 # ./build.sh install → يتسطّب في /Applications ويشتغل من هناك
-if [[ "$1" == "install" ]]; then
+if [[ "${1:-}" == "install" ]]; then
+  # A build alone must not change the scripts used by an installed copy.
+  hook_dir="$HOME/.notchrobot"
+  mkdir -p "$hook_dir"
+  cp hook.sh statusline.sh codex-hook.sh "$hook_dir/"
+  chmod +x "$hook_dir/hook.sh" "$hook_dir/statusline.sh" "$hook_dir/codex-hook.sh"
+
   pkill -x NotchRobot 2>/dev/null && sleep 1 || true
   rm -rf /Applications/$APP
   ditto $APP /Applications/$APP

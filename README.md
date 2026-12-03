@@ -103,7 +103,8 @@ cd NotchRobot
 ./install-codex-hooks.sh # connects it to Codex CLI
 ```
 
-`./build.sh` without `install` only builds `NotchRobot.app` in the project folder.
+`./build.sh` without `install` only builds `NotchRobot.app` in the project folder. It leaves any installed copy and
+your existing `~/.notchrobot/` hook scripts unchanged.
 
 ## How the Claude Code integration works
 
