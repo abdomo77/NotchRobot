@@ -13,23 +13,19 @@ enum Skin: String, CaseIterable {
     }
 }
 
-/// الشخصية اللي ساكنة في النوتش
-enum Buddy: String, CaseIterable {
-    case robot, fathy, cat, ghost, pixel
-    var title: String {
-        switch self {
-        case .robot: return tr("روبوت", "Robot")
-        case .fathy: return tr("فتحي", "Fathy")
-        case .cat: return tr("قطة", "Cat")
-        case .ghost: return tr("شبح", "Ghost")
-        case .pixel: return tr("بكسل", "Pixel")
-        }
-    }
-}
-
-/// لون العيون والتوهج
+/// لون دوت، وهو نفسه لون الاختيارات في الواجهة
 enum Accent: String, CaseIterable {
     case cyan, purple, pink, green, yellow, orange
+    var title: String {
+        switch self {
+        case .cyan: return tr("سماوي", "Cyan")
+        case .purple: return tr("بنفسجي", "Purple")
+        case .pink: return tr("وردي", "Pink")
+        case .green: return tr("أخضر", "Green")
+        case .yellow: return tr("أصفر", "Yellow")
+        case .orange: return tr("برتقالي", "Orange")
+        }
+    }
     var color: Color {
         switch self {
         case .cyan: return Color(red: 0.31, green: 0.96, blue: 1.0)
@@ -45,7 +41,6 @@ enum Accent: String, CaseIterable {
 /// الاختيارات الحالية. الموديل هو اللي بيغيّرها (وبيعيد رسم النوتش)، والـ views بتقراها من هنا
 enum Appearance {
     static var skin = load("skin", Skin.dark)
-    static var buddy = load("buddy", Buddy.robot)
     static var accent = load("accent", Accent.cyan)
 
     private static func load<T: RawRepresentable>(_ key: String, _ fallback: T) -> T where T.RawValue == String {
@@ -53,7 +48,7 @@ enum Appearance {
     }
 }
 
-/// لون روبو الأساسي (كان ثابت سماوي، دلوقتي على حسب اختيارك)
+/// لون دوت اللي انت مختاره
 var glow: Color { Appearance.accent.color }
 
 /// خلفية زجاج حقيقية (بتاخد من اللي ورا النوتش)

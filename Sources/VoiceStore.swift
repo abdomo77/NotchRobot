@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// الربط مع sp2txt (الإملاء بالصوت): بيبعت حالته كـ distributed notification
-/// باسم com.gendy.sp2txt، وروبو بيعمل نفسه بيسمعك وبيكتب.
+/// باسم com.gendy.sp2txt، ودوت بيعمل نفسه بيسمعك وبيكتب.
 final class VoiceStore: ObservableObject {
     enum State { case idle, listening, processing }
 

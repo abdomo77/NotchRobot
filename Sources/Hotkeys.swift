@@ -4,10 +4,16 @@ import Carbon.HIToolbox
 /// اختصارات من الكيبورد شغالة في أي تطبيق. Carbon hotkeys مش محتاجة صلاحية Accessibility
 final class Hotkeys {
     var onScreenshot: (() -> Void)?
+    var onLive: (() -> Void)?
+    var onHush: (() -> Void)?
     private var refs: [EventHotKeyRef?] = []
 
     /// ⌃⌥S = سكرين شوت. بيترسم أزرار لوحدها، عشان الرموز بتتقلب جوه الجملة العربي
     static let screenshotKeys = ["⌃", "⌥", "S"]
+    /// ⌃⌥L = يبدأ أو يقفل المحادثة الصوتية
+    static let liveKeys = ["⌃", "⌥", "L"]
+    /// ⌃⌥K = يسكّته وهو بيتكلم من غير ما يقفل المحادثة
+    static let hushKeys = ["⌃", "⌥", "K"]
 
     func register() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -18,14 +24,20 @@ final class Hotkeys {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             let me = Unmanaged<Hotkeys>.fromOpaque(ctx).takeUnretainedValue()
-            DispatchQueue.main.async { if id.id == 1 { me.onScreenshot?() } }
+            DispatchQueue.main.async {
+                if id.id == 1 { me.onScreenshot?() }
+                if id.id == 2 { me.onLive?() }
+                if id.id == 3 { me.onHush?() }
+            }
             return noErr
         }, 1, &spec, me, nil)
 
-        var ref: EventHotKeyRef?
-        let id = EventHotKeyID(signature: OSType(0x4E52_4254), id: 1) // "NRBT"
-        RegisterEventHotKey(UInt32(kVK_ANSI_S), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref)
-        refs.append(ref)
+        for (n, key) in [(1, kVK_ANSI_S), (2, kVK_ANSI_L), (3, kVK_ANSI_K)] {
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: OSType(0x4E52_4254), id: UInt32(n)) // "NRBT"
+            RegisterEventHotKey(UInt32(key), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref)
+            refs.append(ref)
+        }
     }
 }
 

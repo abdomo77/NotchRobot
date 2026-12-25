@@ -26,8 +26,11 @@ struct BlurFade: ViewModifier {
 
 extension AnyTransition {
     static var island: AnyTransition {
-        .modifier(active: BlurFade(radius: 10, opacity: 0), identity: BlurFade(radius: 0, opacity: 1))
-            .combined(with: .scale(scale: 0.9, anchor: .top))
+        .asymmetric(
+            insertion: .modifier(active: BlurFade(radius: 10, opacity: 0), identity: BlurFade(radius: 0, opacity: 1))
+                .combined(with: .scale(scale: 0.9, anchor: .top)),
+            // بيخرج بـ fade لوحده وأسرع من الجزيرة، فميبقاش فيه صندوق فاضي ولا كلام مضغوط
+            removal: .opacity.animation(.easeOut(duration: 0.18)))
     }
 }
 
@@ -46,11 +49,18 @@ struct NotchView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 background
+                // من غير zIndex اللي خارج بيتحط ورا الخلفية السودا وبيختفي في لحظة
                 if m.expanded {
-                    ExpandedContent(m: m).transition(.island)
+                    ExpandedContent(m: m).transition(.island).zIndex(1)
                 } else {
-                    CollapsedContent(m: m).transition(.island)
+                    CollapsedContent(m: m).transition(.island).zIndex(1)
                 }
+                // نسخة واحدة من دوت فوق الاتنين: بيمشي من النوتش لمكانه جوه بدل ما يختفي ويظهر
+                DotView(m: m, e: m.eyes, rig: m.dot, size: m.dotSize)
+                    .position(x: dotX, y: m.dotCenter.y)
+                    .opacity(m.dotHidden ? 0 : 1)
+                    .allowsHitTesting(!m.dotHidden)
+                    .zIndex(2)
             }
             .frame(width: m.size.width, height: m.size.height)
             .clipShape(shape)
@@ -75,7 +85,15 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.island, value: m.expanded)
         .animation(.island, value: m.size)
+        .animation(.island, value: m.dotSize)
+        .animation(.easeOut(duration: 0.25), value: m.dotHidden)
+        .fontDesign(.rounded)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// الإنجليزي مراية العربي: الكلام بيبدأ من ناحية ودوت في الناحية التانية
+    private var dotX: CGFloat {
+        m.expanded && Lang.current == .en ? m.size.width - m.dotCenter.x : m.dotCenter.x
     }
 
     /// الزجاج بيبان بس تحت النوتش الحقيقي؛ الشريط اللي فوقه لازم يفضل أسود عشان الكاميرا متبانش
@@ -209,6 +227,17 @@ struct ClaudeBadge: View {
     }
 }
 
+/// جلسة Gemini Live مفتوحة: مايك = بيسمعك، موجة = بيتكلم
+struct LiveBadge: View {
+    @ObservedObject var l: LiveStore
+    var body: some View {
+        AnimatedSymbol(name: l.sharing && l.state == .listening ? "eye.fill"
+                       : l.state == .speaking ? "waveform" : l.state == .listening ? "mic.fill" : "ellipsis",
+                       color: l.state == .listening ? Theme.red : glow, motion: .pulse)
+            .frame(width: 30)
+    }
+}
+
 func clock(_ t: TimeInterval) -> String {
     let s = Int(t.rounded(.up))
     return String(format: "%d:%02d", s / 60, s % 60)
@@ -222,16 +251,16 @@ struct CollapsedContent: View {
             HStack(spacing: 0) {
                 if m.media.isPlaying {
                     Artwork(image: m.media.artwork, size: 20, radius: 5)
-                        .frame(width: m.leftWingWidth, alignment: .leading)
+                        .padding(.leading, m.hasNotch ? 34 : 0)
+                        .frame(width: m.wings.left, alignment: .leading)
                 }
-                PeekingEyes(m: m, e: m.eyes)
-                    .padding(.top, 2)
-                    // الشكل الهادي: العيون بتظهر بس لما يحصل حاجة
-                    .opacity(m.skin == .minimal && (m.mood == .idle || m.mood == .sleepy) ? 0 : 1)
-                    .frame(maxWidth: .infinity)
+                // مكان دوت، وهو نفسه مرسوم في NotchView
+                Spacer(minLength: 0)
                 if m.rightWingWidth > 0 {
                     HStack(spacing: 6) {
                         if m.voice.active { VoiceBadge(v: m.voice) }
+                        if m.fathy.showsBadge { FathyBadge(f: m.fathy) }
+                        if m.live.active { LiveBadge(l: m.live) }
                         if m.hasAgentBadge { ClaudeBadge(m: m) }
                         if m.timerActive {
                             let c = m.timerEnd == nil ? Theme.secondary : Theme.orange
@@ -250,7 +279,7 @@ struct CollapsedContent: View {
                             AnimatedSymbol(name: "battery.25", color: Theme.red, motion: .pulse, size: 13).frame(width: 26)
                         }
                     }
-                    .frame(width: m.rightWingWidth, alignment: .trailing)
+                    .frame(width: m.wings.right, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 16)
@@ -262,6 +291,10 @@ struct CollapsedContent: View {
                     .transition(.island)
             } else if let ask = m.claude.asks.first {
                 PermissionCard(m: m, ask: ask)
+                    .transition(.island)
+            } else if let c = m.live.confirm {
+                LiveConfirmCard(m: m, c: c)
+                    .id(c.id)
                     .transition(.island)
             } else if let b = m.banner {
                 VStack(spacing: 3) {
@@ -296,6 +329,59 @@ struct CollapsedContent: View {
         .animation(.island, value: m.banner)
         .animation(.island, value: m.activity)
         .animation(.island, value: m.claude.asks)
+        .animation(.island, value: m.live.confirm)
+    }
+}
+
+/// دوت عايز ينفّذ أمر ممكن يغيّر حاجة: بيستنى زرارك
+struct LiveConfirmCard: View {
+    @ObservedObject var m: NotchModel
+    let c: LiveConfirm
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            HStack(spacing: 10) {
+                button("checkmark", Theme.green, tr("نفّذ", "Run")) { m.live.answerConfirm(true) }
+                button("xmark", Theme.red, tr("لأ", "Don't")) { m.live.answerConfirm(false) }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(c.shell ? tr("دوت عايز يشغّل أمر في Terminal", "Dot wants to run a Terminal command")
+                                 : tr("دوت عايز يتحكم في الماك", "Dot wants to control your Mac"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                    Text(c.summary)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .lineLimit(1)
+                AppGlyph(icon: c.shell ? "terminal.fill" : "applescript.fill", color: Theme.blue)
+            }
+            Text(c.code)
+                .font(.system(size: 11, design: .monospaced)).fontDesign(.monospaced)
+                .foregroundStyle(.white.opacity(0.85))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                .environment(\.layoutDirection, .leftToRight)
+                .help(c.code)
+        }
+        .langDirection()
+        .padding(.horizontal, 18)
+        .padding(.bottom, 12)
+    }
+
+    private func button(_ icon: String, _ bg: Color, _ help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(bg))
+                .fixedDirection()
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 
@@ -354,7 +440,7 @@ struct PermissionCard: View {
                 AppGlyph(icon: icon, color: ask.provider == .codex ? codexBlue : claudeOrange)
             }
             Text(ask.detail.isEmpty ? ask.tool : ask.detail)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 11, design: .monospaced)).fontDesign(.monospaced)
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -560,100 +646,147 @@ extension View {
 
 struct ExpandedContent: View {
     @ObservedObject var m: NotchModel
+    /// العمود اللي دوت واقف فيه
+    private static let dotColumn: CGFloat = 124
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            // الشكل الهادي من غير الشخصية، إلا في الترحيب
-            if m.skin != .minimal || m.onboarding != nil {
-                RobotFace(m: m, e: m.eyes, s: 84)
-                    .contentShape(Rectangle())
-                    .onTapGesture { m.poke() }
-                    .help(tr("دوس عليا 🤖", "Poke me 🤖"))
-            }
-
-            VStack(alignment: .trailing, spacing: 8) {
-                if let page = m.onboarding {
-                    OnboardingView(m: m, page: page)
-                        .id(page)
-                        .transition(.opacity.combined(with: .offset(y: 6)))
-                } else {
-                    TabBar(m: m)
-                    Group {
-                        switch m.tab {
-                        case .home: HomeTab(m: m)
-                        case .music: MusicTab(m: m)
-                        case .claude: ClaudeTab(m: m)
-                        case .clipboard: ClipboardTab(m: m)
-                        case .shelf: ShelfTab(m: m)
-                        case .timer: TimerTab(m: m)
-                        case .style: StyleTab(m: m)
-                        case .settings: SettingsTab(m: m)
-                        }
+        Group {
+            if let page = m.onboarding {
+                OnboardingView(m: m, page: page)
+                    .id(page)
+                    .transition(.opacity.combined(with: .offset(y: 6)))
+                    .padding(.leading, Self.dotColumn)
+                    .padding(.top, m.headerHeight - 8)
+            } else {
+                VStack(alignment: .trailing, spacing: 0) {
+                    AreaBar(m: m).frame(height: m.headerHeight)
+                    VStack(alignment: .trailing, spacing: 10) {
+                        PageBar(m: m)
+                        page
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .id(m.tab)
+                            .transition(tabTransition)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .id(m.tab)
-                    .transition(tabTransition)
+                    .padding(.leading, m.tab.dense || m.skin == .minimal ? 0 : Self.dotColumn)
+                    .clipped()
                 }
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.95), value: m.tab)
-            .animation(.spring(response: 0.35, dampingFraction: 0.9), value: m.onboarding)
-            .clipped()
-            .langDirection()
         }
-        .padding(.horizontal, 30)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
+        .animation(.spring(response: 0.32, dampingFraction: 0.9), value: m.tab)
+        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: m.onboarding)
+        .padding(.horizontal, 26)
+        .padding(.bottom, 16)
+        .langDirection()
     }
-}
 
-/// زي الـ segmented control في iOS: كبسولة واحدة والمختار جواها أفتح
-extension ExpandedContent {
-    /// المحتوى بيتزحلق شوية صغيرين من ناحية التبويب الجديد مع fade. الترتيب ثابت شمال ليمين
-    /// في اللغتين، بس العمود معكوس في الإنجليزي فالإزاحة بتتعكس معاه
-    var tabTransition: AnyTransition {
-        let d: CGFloat = 14
-        let x = (m.tabForward == (Lang.current == .ar)) ? d : -d
+    @ViewBuilder private var page: some View {
+        switch m.tab {
+        case .home: HomeTab(m: m)
+        case .music: MusicTab(m: m)
+        case .timer: TimerTab(m: m)
+        case .claude: ClaudeTab(m: m)
+        case .accounts: AccountsTab(codex: m.accounts)
+        case .clipboard: ClipboardTab(m: m)
+        case .shelf: ShelfTab(m: m)
+        case .style: StyleTab(m: m)
+        case .voice: VoiceTab(m: m)
+        case .sounds: SoundsTab(m: m)
+        case .settings: GeneralTab(m: m)
+        }
+    }
+
+    /// الصفحة بتيجي من ناحية اسمها في السطر اللي فوق. الإزاحة بتتعكس لوحدها مع اتجاه اللغة
+    private var tabTransition: AnyTransition {
+        let x: CGFloat = m.tabForward ? -16 : 16
         return .asymmetric(insertion: .offset(x: x).combined(with: .opacity),
                            removal: .offset(x: -x).combined(with: .opacity))
     }
 }
 
-struct TabBar: View {
+/// الأقسام الأربعة. على شاشة فيها كاميرا بتبقى أيقونات بس عشان متدخلش وراها
+struct AreaBar: View {
     @ObservedObject var m: NotchModel
     @Namespace private var ns
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { t in
+        HStack(spacing: 2) {
+            Spacer(minLength: 0)
+            ForEach(Area.allCases.reversed(), id: \.self) { a in
+                let on = m.tab.area == a
+                Button { m.open(a) } label: {
+                    HStack(spacing: 5) {
+                        if !m.hasNotch { Text(a.title).font(.system(size: 11, weight: .semibold)) }
+                        Image(systemName: a.icon).font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(on ? Color.white : Theme.secondary)
+                    .padding(.horizontal, m.hasNotch ? 0 : 11)
+                    .frame(width: m.hasNotch ? 34 : nil, height: 26)
+                    .background {
+                        if on { Capsule().fill(Theme.fill).matchedGeometryEffect(id: "area", in: ns) }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if let c = alert(a) { Circle().fill(c).frame(width: 6, height: 6).offset(x: -4, y: 3) }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(a.title)
+                .accessibilityLabel(a.title)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .animation(.spring(response: 0.32, dampingFraction: 0.8), value: m.tab.area)
+    }
+
+    private func alert(_ a: Area) -> Color? {
+        if a == .assistants, !m.claude.waiting.isEmpty { return Theme.yellow }
+        if a == .settings, m.updates.latest != nil { return Theme.blue }
+        return nil
+    }
+}
+
+/// صفحات القسم بأساميها. النقطة اللي تحت المختار بتتنقل معاك
+struct PageBar: View {
+    @ObservedObject var m: NotchModel
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 18) {
+            ForEach(m.tab.area.tabs.reversed(), id: \.self) { t in
+                let on = m.tab == t
                 Button { m.tab = t } label: {
-                    Image(systemName: t.icon)
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 30, height: 20)
-                        .foregroundStyle(m.tab == t ? Color.white : Theme.secondary)
-                        .background {
-                            if m.tab == t {
-                                Capsule().fill(Theme.selected)
-                                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                                    .matchedGeometryEffect(id: "tab", in: ns)
-                            }
-                        }
-                        .overlay(alignment: .topTrailing) {
-                            if t == .claude, !m.claude.waiting.isEmpty {
-                                Circle().fill(claudeOrange).frame(width: 6, height: 6)
-                            } else if t == .settings, m.updates.latest != nil {
-                                Circle().fill(Theme.blue).frame(width: 6, height: 6)
-                            }
+                    Text(t.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(on ? Color.white : Theme.secondary)
+                        .frame(height: 16)
+                        .padding(.bottom, 6)
+                        .overlay(alignment: .bottom) {
+                            if on { Circle().fill(glow).frame(width: 4, height: 4).matchedGeometryEffect(id: "page", in: ns) }
                         }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(Capsule().fill(Theme.fill))
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: m.tab)
-        .fixedDirection()
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 4)
+        .animation(.spring(response: 0.32, dampingFraction: 0.75), value: m.tab)
+    }
+}
+
+/// صفحة لسه مفيهاش حاجة: إيه اللي ناقص، وتعمل إيه عشان تملاها
+struct EmptyPage: View {
+    let title: String
+    let hint: String
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+            Text(hint).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 14)
     }
 }
 
@@ -662,10 +795,10 @@ struct HomeTab: View {
 
     private var greeting: String {
         switch Calendar.current.component(.hour, from: m.now) {
-        case 5..<12: return tr("صباح الخير ☀️", "Good morning ☀️")
-        case 12..<17: return tr("يومك سعيد 🌤", "Good afternoon 🌤")
-        case 17..<22: return tr("مساء الخير 🌙", "Good evening 🌙")
-        default: return tr("لسه صاحي؟ 🌌", "Still up? 🌌")
+        case 5..<12: return tr("صباح الخير", "Good morning")
+        case 12..<17: return tr("يومك سعيد", "Good afternoon")
+        case 17..<22: return tr("مساء الخير", "Good evening")
+        default: return tr("لسه صاحي؟", "Still up?")
         }
     }
 
@@ -683,46 +816,64 @@ struct HomeTab: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .trailing, spacing: 0) {
             Text(m.speech ?? greeting)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(m.speech == nil ? Color.white.opacity(0.7) : glow)
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                if let b = m.battery {
-                    HStack(spacing: 4) {
-                        Text("\(b)%").font(.system(size: 11, weight: .semibold))
-                        Image(systemName: m.charging ? "battery.100.bolt"
-                              : b > 75 ? "battery.100" : b > 50 ? "battery.75"
-                              : b > 25 ? "battery.50" : "battery.25")
+                .foregroundStyle(m.speech == nil ? Theme.secondary : glow)
+                .id(m.speech)
+                .transition(.opacity)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Self.dateFmt.string(from: m.now)).foregroundStyle(Theme.secondary)
+                    if let b = m.battery {
+                        HStack(spacing: 4) {
+                            Image(systemName: m.charging ? "battery.100.bolt"
+                                  : b > 75 ? "battery.100" : b > 50 ? "battery.75"
+                                  : b > 25 ? "battery.50" : "battery.25")
+                            Text("\(b)%").monospacedDigit()
+                        }
+                        .foregroundStyle(b <= 20 && !m.charging ? Theme.red : m.charging ? Theme.green : Theme.secondary)
                     }
-                    .foregroundStyle(b <= 20 && !m.charging ? Theme.red : Theme.green)
                 }
+                .font(.system(size: 11, weight: .medium))
+                Spacer(minLength: 0)
                 Text(Self.timeFmt.string(from: m.now))
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.system(size: 38, weight: .bold))
                     .foregroundStyle(.white)
                     .monospacedDigit()
             }
-            Text(Self.dateFmt.string(from: m.now))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.secondary)
-            HStack(spacing: 10) {
-                if let s = m.claude.sessions.first {
-                    Label(m.claude.sessions.count > 1 ? tr("\(m.claude.sessions.count) جلسات", "\(m.claude.sessions.count) sessions") : s.project,
-                          systemImage: "sparkle")
-                        .foregroundStyle(claudeOrange)
-                        .onTapGesture { m.tab = .claude }
-                }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
                 if let i = m.media.info {
-                    Label(i.title, systemImage: i.playing ? "play.fill" : "pause.fill")
-                        .foregroundStyle(glow)
-                        .onTapGesture { m.tab = .music }
+                    glance(i.playing ? "play.fill" : "pause.fill", m.media.accent ?? glow, i.title) { m.tab = .music }
+                }
+                if let s = m.claude.sessions.first {
+                    glance("sparkle", s.provider == .codex ? codexBlue : claudeOrange,
+                           m.claude.sessions.count > 1 ? tr("\(m.claude.sessions.count) جلسات", "\(m.claude.sessions.count) sessions") : s.project,
+                           progress: s.progress.map { Double($0.done) / Double(max($0.total, 1)) }) { m.tab = .claude }
                 }
             }
-            .font(.system(size: 10, weight: .medium))
-            .lineLimit(1)
-            .padding(.top, 2)
         }
         .animation(.easeOut(duration: 0.25), value: m.speech)
+    }
+
+    /// اللي شغال دلوقتي، ودوسة توديك لصفحته
+    private func glance(_ icon: String, _ color: Color, _ title: String, progress: Double? = nil,
+                        _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let progress { ProgressRing(progress: progress, color: color, size: 14, line: 2.5) }
+                Spacer(minLength: 0)
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Image(systemName: icon).font(.system(size: 11, weight: .bold)).foregroundStyle(color)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity).frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -792,13 +943,8 @@ struct MusicTab: View {
                 .frame(maxWidth: .infinity)
             }
         } else {
-            VStack(alignment: .trailing, spacing: 6) {
-                Text(tr("مفيش حاجة شغالة 🎧", "Nothing playing 🎧")).font(.system(size: 14, weight: .bold))
-                Text(tr("شغّل أغنية من Spotify أو Music أو YouTube وهتظهر هنا", "Play something on Spotify, Music, or YouTube and it shows up here"))
-                    .font(.system(size: 11)).foregroundStyle(Theme.secondary)
-            }
-            .foregroundStyle(.white)
-            .padding(.top, 14)
+            EmptyPage(title: tr("مفيش حاجة شغالة", "Nothing playing"),
+                      hint: tr("شغّل أغنية من Spotify أو Music أو YouTube وهتظهر هنا", "Play something on Spotify, Music, or YouTube and it shows up here"))
         }
     }
 
@@ -823,14 +969,7 @@ struct ClaudeTab: View {
 
     @ViewBuilder private var sessions: some View {
         if m.claude.sessions.isEmpty {
-            VStack(alignment: .trailing, spacing: 6) {
-                Text(tr("مفيش جلسات Claude أو Codex مفتوحة ✳️", "No Claude or Codex sessions open ✳️"))
-                    .font(.system(size: 14, weight: .bold))
-                Text(sessionsHint)
-                    .font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(2)
-            }
-            .foregroundStyle(.white)
-            .padding(.top, 14)
+            EmptyPage(title: tr("مفيش جلسات مفتوحة", "No open sessions"), hint: sessionsHint)
         } else {
             VStack(spacing: 6) {
                 ForEach(m.claude.sessions.prefix(4)) { s in
@@ -960,8 +1099,9 @@ struct SessionRow: View {
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(chip.1.opacity(0.18)))
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
+        .padding(.horizontal, 12)
+        .frame(height: 42)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
         .overlay(alignment: .bottom) {
             // شريط تقدم المهام في أسفل الكارت
             if let p = s.progress {
@@ -985,14 +1125,8 @@ struct ClipboardTab: View {
     var body: some View {
         let c = m.clipboard
         if c.visible.isEmpty {
-            VStack(alignment: .trailing, spacing: 6) {
-                Text(tr("الكليب بورد فاضي 📋", "Clipboard is empty 📋")).font(.system(size: 14, weight: .bold))
-                Text(tr("أي حاجة تعملها copy هتتحفظ هنا (آخر 20)، وتقدر تثبّت اللي بتستخدمه كتير", "Anything you copy shows up here (last 20). Pin the ones you use a lot"))
-                    .font(.system(size: 11)).foregroundStyle(Theme.secondary)
-                    .multilineTextAlignment(.trailing)
-            }
-            .foregroundStyle(.white)
-            .padding(.top, 14)
+            EmptyPage(title: tr("لسه منسختش حاجة", "Nothing copied yet"),
+                      hint: tr("آخر 20 حاجة تنسخها هتلاقيها هنا، وتقدر تثبّت اللي بتستخدمه كتير", "Your last 20 copies show up here. Pin the ones you use a lot"))
         } else {
             VStack(alignment: .trailing, spacing: 4) {
                 ForEach(c.visible) { item in row(item, c) }
@@ -1026,14 +1160,15 @@ struct ClipboardTab: View {
                 .buttonStyle(.plain)
             }
             Text(item.preview)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 11, design: .monospaced)).fontDesign(.monospaced)
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             kindMark(item.kind)
         }
-        .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
         .contentShape(Rectangle())
         .onTapGesture { c.copy(item) }
         .contextMenu {
@@ -1094,14 +1229,10 @@ struct ShelfTab: View {
             .padding(.top, 4)
         } else if shelf.items.isEmpty {
             VStack(alignment: .trailing, spacing: 6) {
-                Text(tr("الرف فاضي 🗂", "Shelf is empty 🗂")).font(.system(size: 14, weight: .bold))
-                Text(tr("اسحب أي ملف على النوتش وسيبه هنا، أو ابعته AirDrop على طول", "Drag any file onto the notch to keep it here, or AirDrop it right away"))
-                    .font(.system(size: 11)).foregroundStyle(Theme.secondary)
-                    .multilineTextAlignment(.trailing)
+                EmptyPage(title: tr("الرف فاضي", "Shelf is empty"),
+                          hint: tr("اسحب أي ملف على النوتش وسيبه هنا، أو ابعته AirDrop على طول", "Drag any file onto the notch to keep it here, or AirDrop it right away"))
                 ScreenshotButton(m: m).padding(.top, 4)
             }
-            .foregroundStyle(.white)
-            .padding(.top, 14)
         } else {
             VStack(alignment: .trailing, spacing: 6) {
                 HStack(spacing: 12) {
@@ -1111,8 +1242,8 @@ struct ShelfTab: View {
                         Label(tr("AirDrop الكل", "AirDrop all"), systemImage: "dot.radiowaves.left.and.right")
                     }
                     .foregroundStyle(Theme.blue)
-                    ScreenshotButton(m: m)
-                    Spacer()
+                    ScreenshotButton(m: m).fixedSize()
+                    Spacer(minLength: 0)
                     Text(tr("\(shelf.items.count) ملف", "\(shelf.items.count) files")).foregroundStyle(Theme.tertiary)
                 }
                 .buttonStyle(.plain)
@@ -1249,12 +1380,12 @@ struct TimerTab: View {
                 .fixedDirection()
 
                 Text(clock(m.timerLeft))
-                    .font(.system(size: 38, weight: .light))
+                    .font(.system(size: 44, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(m.timerEnd == nil ? Theme.secondary : .white)
             }
             HStack(spacing: 6) {
-                ForEach([5.0, 15, 25, 50], id: \.self) { min in
+                ForEach([50.0, 25, 15, 5], id: \.self) { min in
                     Button { m.startTimer(minutes: min) } label: {
                         Text(tr("\(Int(min)) د", "\(Int(min)) min"))
                             .font(.system(size: 11, weight: .semibold))
@@ -1265,172 +1396,11 @@ struct TimerTab: View {
                     .buttonStyle(.plain)
                 }
             }
-            .fixedDirection()
-            Text(tr("بومودورو 🍅 ركّز وأنا هنبهك", "Pomodoro 🍅 focus and I'll ping you")).font(.system(size: 10))
-                .foregroundStyle(Theme.tertiary)
+            Text(tr("ركّز وأنا هنبهك لما يخلص", "Focus, and I'll tell you when it's done")).font(.system(size: 11))
+                .foregroundStyle(Theme.secondary)
         }
     }
 }
-
-struct SettingsTab: View {
-    @ObservedObject var m: NotchModel
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            row(tr("الأصوات", "Sounds"), isOn: $m.soundsOn)
-            if m.soundsOn {
-                ForEach(SoundEvent.allCases, id: \.self) { e in soundRow(e) }
-            }
-            row(tr("يفتح مع تشغيل الماك", "Open at login"), isOn: Binding(get: { m.launchAtLogin }, set: { m.launchAtLogin = $0 }))
-            row(tr("يحدّث نفسه لوحده", "Update automatically"), isOn: Binding(get: { m.updates.auto }, set: { m.updates.auto = $0 }))
-            HStack(spacing: 4) {
-                HStack(spacing: 0) {
-                    langButton(.en, "English")
-                    langButton(.ar, "العربي")
-                }
-                .padding(2)
-                .background(Capsule().fill(Theme.fill))
-                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: m.lang)
-                Spacer(minLength: 0)
-                Text(tr("اللغة", "Language")).font(.system(size: 11)).foregroundStyle(Theme.secondary)
-            }
-            HStack(spacing: 6) {
-                if let v = m.updates.latest { updateButton(v) }
-                Spacer(minLength: 0)
-                Text("v\(UpdateStore.current)").foregroundStyle(Theme.tertiary)
-                Text("·").foregroundStyle(Theme.tertiary)
-                HStack(spacing: 8) {
-                    integrationToggle(tr("كلود", "Claude"),
-                                      enabled: m.claude.claudeEnabled,
-                                      installed: m.claude.hooksInstalled) {
-                        m.claude.setClaudeEnabled(!m.claude.claudeEnabled)
-                    }
-                    integrationToggle("Codex",
-                                      enabled: m.claude.codexEnabled,
-                                      installed: m.claude.codexHooksInstalled) {
-                        m.claude.setCodexEnabled(!m.claude.codexEnabled)
-                    }
-                }
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(Theme.secondary)
-            Button { NSApp.terminate(nil) } label: {
-                Label(tr("قفل روبو", "Quit Robo"), systemImage: "power")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.red)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func integrationToggle(_ title: String, enabled: Bool, installed: Bool,
-                                   action: @escaping () -> Void) -> some View {
-        let help: String
-        if !installed {
-            help = title == "Codex"
-                ? tr("شغّل ./install-codex-hooks.sh وثق في hooks من /hooks", "Run ./install-codex-hooks.sh and trust its hooks with /hooks")
-                : tr("شغّل ./install-hooks.sh لتثبيت Claude Code", "Run ./install-hooks.sh to set up Claude Code")
-        } else if enabled {
-            help = tr("اضغط لإيقاف متابعة \(title)", "Click to pause \(title) monitoring")
-        } else {
-            help = tr("اضغط لتشغيل متابعة \(title)", "Click to resume \(title) monitoring")
-        }
-        return Button(action: action) {
-            HStack(spacing: 4) {
-                Capsule()
-                    .fill(!installed ? Theme.tertiary : enabled ? Theme.green : Theme.track)
-                    .frame(width: 24, height: 15)
-                    .overlay(alignment: installed && enabled ? .trailing : .leading) {
-                        Circle().fill(.white).frame(width: 11, height: 11).padding(2)
-                    }
-                Text(title).font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(installed ? Theme.secondary : Theme.tertiary)
-            }
-            .fixedDirection()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!installed)
-        .help(help)
-    }
-
-    @ViewBuilder private func updateButton(_ v: String) -> some View {
-        switch m.updates.phase {
-        case let .downloading(f):
-            HStack(spacing: 5) {
-                ProgressRing(progress: f, color: Theme.blue)
-                Text(tr("بينزّل v\(v)", "Downloading v\(v)"))
-            }
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Theme.blue)
-        case .ready:
-            Text(tr("بيتسطّب…", "Installing…")).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.blue)
-        case .idle, .failed:
-            Button { m.updates.install() } label: {
-                Label(tr("حدّث لـ v\(v)", "Update to v\(v)"), systemImage: "arrow.down.circle.fill")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(Theme.blue))
-            }
-            .buttonStyle(.plain)
-            .help(tr("بينزّله من GitHub ويركّبه مكان النسخة دي ويفتحه تاني", "Downloads it from GitHub, replaces this copy, and reopens"))
-        }
-    }
-
-    private func langButton(_ l: Lang, _ title: String) -> some View {
-        Button { m.lang = l } label: {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(m.lang == l ? Color.white : Theme.secondary)
-                .padding(.horizontal, 10).padding(.vertical, 3)
-                .background(Capsule().fill(m.lang == l ? Theme.selected : .clear))
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// دوسة = الصوت اللي بعده (وبيشغّله عشان تسمعه)
-    private func soundRow(_ e: SoundEvent) -> some View {
-        let cur = m.sound(e)
-        return HStack(spacing: 6) {
-            Button {
-                let all = SoundEvent.choices
-                let next = all[((all.firstIndex(of: cur) ?? -1) + 1) % all.count]
-                m.setSound(e, next)
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: cur.isEmpty ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    Text(cur.isEmpty ? tr("من غير", "None") : cur)
-                }
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(cur.isEmpty ? Theme.tertiary : Theme.blue)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Theme.fill))
-            }
-            .buttonStyle(.plain)
-            .fixedDirection()
-            .help(tr("دوس عشان تغيّر الصوت", "Click to change the sound"))
-            Text(e.title).font(.system(size: 11)).foregroundStyle(Theme.secondary)
-        }
-    }
-
-    private func row(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack {
-            Capsule()
-                .fill(isOn.wrappedValue ? Theme.green : Theme.track)
-                .frame(width: 34, height: 20)
-                .overlay(alignment: isOn.wrappedValue ? .trailing : .leading) {
-                    Circle().fill(.white).frame(width: 16, height: 16)
-                        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
-                        .padding(2)
-                }
-                .fixedDirection()
-                .onTapGesture { withAnimation(.spring(response: 0.25)) { isOn.wrappedValue.toggle() } }
-            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
-        }
-    }
-}
-
 
 // MARK: - الشكل
 
@@ -1443,12 +1413,12 @@ struct Chips<T: Hashable>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(items, id: \.self) { i in
+            ForEach(items.reversed(), id: \.self) { i in
                 Button { pick(i) } label: {
                     Text(title(i))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(i == selected ? Color.white : Theme.secondary)
-                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .padding(.horizontal, 11).padding(.vertical, 4)
                         .background(Capsule().fill(i == selected ? Theme.selected : .clear))
                 }
                 .buttonStyle(.plain)
@@ -1456,68 +1426,62 @@ struct Chips<T: Hashable>: View {
         }
         .padding(2)
         .background(Capsule().fill(Theme.fill))
+        .langDirection()
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selected)
     }
 }
 
-/// الشخصية والشكل واللون (في تبويب الشكل وفي الترحيب)
+/// لون دوت وشكل النوتش (في صفحة الشكل وفي الترحيب). دوت نفسه جنبهم هو المعاينة
 struct StylePickers: View {
     @ObservedObject var m: NotchModel
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 9) {
-            line(tr("الشخصية", "Character")) {
-                Chips(items: Buddy.allCases, selected: m.buddy, title: \.title) { b in m.buddy = b; m.flash(.happy, for: 1.2) }
+        VStack(alignment: .trailing, spacing: 14) {
+            line(tr("لون دوت", "Dot's color")) {
+                HStack(spacing: 6) {
+                    ForEach(Accent.allCases.reversed(), id: \.self) { a in
+                        let on = m.accentChoice == a
+                        Button {
+                            m.accentChoice = a
+                            m.flash(.happy, for: 1)
+                        } label: {
+                            Circle().fill(a.color)
+                                .frame(width: on ? 16 : 20, height: on ? 16 : 20)
+                                .frame(width: 26, height: 26)
+                                .overlay(Circle().strokeBorder(a.color, lineWidth: on ? 2 : 0))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(a.title)
+                        .accessibilityLabel(a.title)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: m.accentChoice)
             }
             line(tr("النوتش", "Notch")) {
                 Chips(items: Skin.allCases, selected: m.skin, title: \.title) { m.skin = $0 }
-            }
-            line(tr("اللون", "Color")) {
-                HStack(spacing: 7) {
-                    ForEach(Accent.allCases, id: \.self) { a in
-                        Button { m.accentChoice = a } label: {
-                            Circle().fill(a.color)
-                                .frame(width: 15, height: 15)
-                                .padding(2.5)
-                                .overlay(Circle().stroke(.white, lineWidth: m.accentChoice == a ? 1.5 : 0))
-                                .shadow(color: a.color.opacity(0.6), radius: m.accentChoice == a ? 4 : 0)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .animation(.spring(response: 0.25), value: m.accentChoice)
             }
         }
     }
 
     private func line<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         HStack(spacing: 6) {
-            content().fixedDirection()
+            content().langDirection()
             Spacer(minLength: 0)
-            Text(title).font(.system(size: 11)).foregroundStyle(Theme.secondary)
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
         }
     }
 }
 
 struct StyleTab: View {
     @ObservedObject var m: NotchModel
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 12) {
-            StylePickers(m: m)
-            Button { m.startOnboarding() } label: {
-                Label(tr("اعرض الترحيب تاني", "Show the welcome again"), systemImage: "hand.wave.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.blue)
-            }
-            .buttonStyle(.plain)
-        }
-    }
+    var body: some View { StylePickers(m: m).padding(.top, 14) }
 }
 
 // MARK: - الترحيب
 
-/// أول مرة تفتح التطبيق: أربع صفحات بتعرّفك على روبو وتختار شكله وتجهّز الحاجات اللي محتاجة إذن
+/// أول مرة تفتح التطبيق: أربع صفحات بتعرّفك على دوت وتختار لونه وتجهّز الحاجات اللي محتاجة إذن
 struct OnboardingView: View {
     @ObservedObject var m: NotchModel
     let page: Int
@@ -1549,10 +1513,10 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(alignment: .trailing, spacing: 10) {
-            title(tr("أهلاً! أنا روبو 👋", "Hi! I'm Robo 👋"),
+            title(tr("أهلاً، أنا دوت", "Hi, I'm Dot"),
                   tr("بعيش في النوتش بتاعتك. قرّب الماوس فوق وهتفتح، وابعد وهتقفل.",
                      "I live in your notch. Move the mouse up there to open me, move away to close."))
-            hint("hand.draw.fill", tr("اسحب بصباعين يمين وشمال عشان تقلّب التبويبات", "Swipe with two fingers to switch tabs"))
+            hint("hand.draw.fill", tr("اسحب بصباعين يمين وشمال عشان تقلّب الصفحات", "Swipe with two fingers to switch pages"))
             hint("tray.and.arrow.down.fill", tr("اسحب أي ملف على النوتش وهيتحط على الرف", "Drag any file onto the notch to shelve it"))
         }
     }
@@ -1579,14 +1543,14 @@ struct OnboardingView: View {
 
     private var style: some View {
         VStack(alignment: .trailing, spacing: 10) {
-            title(tr("اختار شكلي 🎨", "Pick my look 🎨"), tr("تقدر تغيّره بعدين من تبويب الشكل", "You can change it later in the style tab"))
+            title(tr("اختار لوني", "Pick my color"), tr("تقدر تغيّره بعدين من الإعدادات، صفحة الشكل", "You can change it later in Settings, on the Look page"))
             StylePickers(m: m)
         }
     }
 
     private var setup: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            title(tr("آخر حاجة ⚙️", "One last thing ⚙️"), tr("دي الحاجات اللي ممكن تحتاج إذن", "These might need your permission"))
+            title(tr("آخر حاجة", "One last thing"), tr("دي الحاجات اللي ممكن تحتاج إذن", "These might need your permission"))
             hint("camera.viewfinder", tr("سكرين شوت على الرف. أول مرة الماك هيطلب إذن Screen Recording",
                                          "Screenshot to the shelf. macOS asks for Screen Recording the first time"),
                  keys: Hotkeys.screenshotKeys)
@@ -1613,7 +1577,7 @@ struct OnboardingView: View {
         let claude = m.claude.hooksInstalled
         let codex = m.claude.codexHooksInstalled
         if claude && codex {
-            return tr("Hooks كلود وCodex متسطبة ✓. فعّلها من /hooks", "Claude and Codex hooks are installed ✓. Trust them with /hooks")
+            return tr("كلود وCodex متوصلين. لو Codex سألك، وثّق الـ hooks من أمر ‎/hooks", "Claude and Codex are connected. If Codex asks, trust its hooks with /hooks")
         }
         if claude {
             return tr("Claude متوصل. لـ Codex شغّل ./install-codex-hooks.sh ثم /hooks", "Claude is connected. For Codex, run ./install-codex-hooks.sh, then /hooks")
@@ -1668,7 +1632,7 @@ struct OnboardingView: View {
             if page > 0 {
                 pill(tr("السابق", "Back"), primary: false) { m.onboarding = page - 1 }
             }
-            pill(last ? tr("يلا بينا 🚀", "Let's go 🚀") : tr("التالي", "Next"), primary: true) {
+            pill(last ? tr("يلا بينا", "Let's go") : tr("التالي", "Next"), primary: true) {
                 if last { m.finishOnboarding() } else { m.onboarding = page + 1 }
             }
         }
