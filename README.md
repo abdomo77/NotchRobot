@@ -72,8 +72,11 @@ Dot can open apps, control media and volume, type and click for you, read the pa
 Before you turn it on:
 
 - **Your voice and what Dot reads are sent to Google.** That includes pages, files, screenshots, and copied text you ask about. Hidden files and files that look like passwords or keys are refused.
-- **Messages you ask Dot to send go out without an approval card.** Deleting, buying, running scripts that change things, and pressing Return in terminals or code editors ask first.
-- **Dot remembers.** Recent conversation is kept on your Mac for 12 hours and sent to Gemini when a session starts, along with facts you asked it to remember. Clear both in **Settings › Voice**.
+- **Each session also starts with context about your Mac:** the names of your installed apps, the app in front, your saved modes, and your local time and time zone.
+- **Messages you ask Dot to send go out without an approval card.**
+- **Approval cards are a safety net, not a guarantee.** Shell commands always ask. AppleScript asks when it looks destructive or sensitive, but simple changes in apps such as Notes, Finder, or your browser can run without asking.
+- **Dot remembers.** Recent conversation is kept on your Mac for 12 hours. Dot also saves facts about you that you ask it to remember or that seem important. Both are sent to Gemini when a session starts; clear them in **Settings › Voice**.
+- **The last session is logged** on your Mac in `~/Library/Logs/NotchRobot/live.log`, until the next session replaces it. **Clear memory** doesn't delete this file.
 - A session closes after 60 seconds of silence.
 
 **Settings › Voice** also has a **Fathy (Instinct)** switch. It controls a separate companion project that isn't part of this repository, so leave it off unless you have that project.
@@ -194,7 +197,9 @@ NotchRobot isn't notarized, so macOS may forget a permission after an update. If
 2. Quit and delete the app and its data:
    ```sh
    pkill -x NotchRobot; rm -rf /Applications/NotchRobot.app ~/.notchrobot ~/Library/Logs/NotchRobot
+   defaults delete com.gendy.notchrobot
    ```
+   The second command removes your settings, pinned clipboard items, and Dot's memory.
 3. Remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.claude/settings.json`, or restore `settings.json.bak-notchrobot`.
 4. For Codex, remove the `.notchrobot/codex-hook.sh` entries from `~/.codex/hooks.json`, or restore `hooks.json.bak-notchrobot`.
 
@@ -228,8 +233,11 @@ Screenshots you took stay in `~/Pictures/NotchRobot`.
 
 **كلّم دوت (تجريبي):** الصق مفتاح Gemini بتاعك من صفحة الصوت في الإعدادات، ودوس **⌃⌥L** واتكلم. **⌃⌥K** بيسكّته. خد بالك قبل ما تشغّله:
 - صوتك واللي دوت بيقراه (صفحات وملفات وصور شاشة) بيتبعت لـ Google.
-- الرسايل اللي بتطلب يبعتها بتتبعت على طول من غير كارت موافقة. المسح والشرا والسكريبتات اللي بتغيّر حاجة بيستنوا موافقتك.
-- آخر كلام بينكم بيتحفظ على جهازك 12 ساعة، وتقدر تمسحه من نفس الصفحة.
+- أول كل جلسة بيتبعت كمان أسامي البرامج المتسطّبة، والبرنامج اللي قدامك، والأوضاع اللي حفظتها، والوقت والمنطقة الزمنية.
+- الرسايل اللي بتطلب يبعتها بتتبعت على طول من غير كارت موافقة.
+- كروت الموافقة بتقلل الغلط بس مش ضمان: أوامر الـ shell دايمًا بتستنى موافقتك، وAppleScript بيستنى لو شكله بيمسح أو حساس، لكن التغييرات البسيطة في برامج زي Notes وFinder والمتصفح ممكن تتنفذ على طول.
+- آخر كلام بينكم بيتحفظ على جهازك 12 ساعة، ودوت ممكن يحفظ معلومات عنك لو طلبت أو لو شافها مهمة. الاتنين بيتبعتوا لـ Gemini أول الجلسة، وتقدر تمسحهم من نفس الصفحة.
+- سجل آخر جلسة بيفضل في `~/Library/Logs/NotchRobot/live.log` لحد الجلسة اللي بعدها، ومسح الذاكرة مش بيمسحه.
 
 **التسطيب:**
 1. نزّل `NotchRobot.zip` من [آخر إصدار](https://github.com/abdomo77/NotchRobot/releases/latest) وفكّه.
