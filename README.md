@@ -21,9 +21,6 @@
   <img src="docs/home-en.png" width="70%" alt="The open notch: clock, battery, current song, and Dot">
 </p>
 
-> [!NOTE]
-> This page describes the code on `main`. Items under **Unreleased** in the [changelog](CHANGELOG.md), such as Dot, voice chat, and Codex accounts, are not in the v2.6 download yet. [Build from source](#build-from-source) to try them.
-
 ## What it does
 
 ### Follows your coding sessions
@@ -214,8 +211,6 @@ Screenshots you took stay in `~/Pictures/NotchRobot`.
 ## بالعربي
 
 شخصية صغيرة ساكنة في نوتش الماك، بتتابعلك جلسات Claude Code وCodex CLI وإنت شغال.
-
-> الصفحة دي بتوصف الكود اللي على `main`. اللي مكتوب تحت «قريبًا» في [الـ Changelog](CHANGELOG.md#بالعربي)، زي دوت والمحادثة الصوتية وحسابات Codex، لسه مش في نسخة v2.6 اللي بتتحمّل. لو عايز تجربه دلوقتي ابنيه من الكود.
 
 <p align="center">
   <img src="docs/sessions-ar.png" width="49%" alt="صفحة الجلسات بالعربي">

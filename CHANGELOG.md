@@ -2,7 +2,7 @@
 
 All notable changes to NotchRobot. [العربي](#بالعربي)
 
-## Unreleased
+## v2.7
 
 ### New
 - **Talk to Dot (experimental).** Press **⌃⌥L** for a live voice chat in Egyptian Arabic through Gemini Live, using your own API key (stored in Keychain). Dot can open apps, change the volume, start a timer, and look at your screen. It can also read the full page or window in front of you, your files (text, PDF, Word, pictures), web links, and what you copied. What it reads is sent to Gemini; hidden files and files that look like passwords or keys are refused. It remembers your recent conversation between sessions for 12 hours (kept on your Mac, sent to Gemini when a session starts). Messages you ask it to send go out right away without an approval card; shell commands, scripts that look destructive, and pressing Return in terminals or code editors still ask, but simple app changes can run without asking. Sessions close after 60 seconds of silence.
@@ -89,7 +89,7 @@ First public release.
 
 ## بالعربي
 
-### قريبًا
+### v2.7
 - **كلّم دوت (تجريبي).** دوس **⌃⌥L** واتكلم بالمصري مع Gemini Live بالمفتاح بتاعك (بيتحفظ في Keychain). بيفتح برامج، ويغيّر الصوت، ويشغّل تايمر، ويبص على شاشتك. وبيقرا كمان الصفحة أو الشباك اللي قدامك كله، وملفاتك (نص وPDF وWord وصور)، واللينكات، واللي نسخته. اللي بيقراه بيتبعت لـ Gemini، والملفات المخفية أو اللي شكلها باسوردات أو مفاتيح بيرفضها. وبيفتكر آخر كلام بينكم بين الجلسات لمدة 12 ساعة (على جهازك، وبيتبعت لـ Gemini أول كل جلسة). الرسايل اللي بتطلب يبعتها بتتبعت على طول من غير كارت موافقة؛ أوامر الـ shell، والسكريبتات اللي شكلها بتمسح، وEnter في التيرمنال وبرامج الكود لسه بيستنوا موافقتك، لكن التغييرات البسيطة في البرامج ممكن تتنفذ على طول. الجلسة بتقفل بعد 60 ثانية سكوت.
 - **مقاطعة أسهل.** الفيديو والأغاني بتقف وإنت بتكلّم دوت وبترجع بعدها (وتقدر تقفل ده). دوت بيوطّي صوته لما تبدأ تتكلم، و**⌃⌥K** بيسكّته فورًا. وفيه اختيار تجريبي لعزل الصدى وقت انتظار النداء.
 - **حسابات Codex:** احفظ أكتر من حساب Codex وبدّل بينهم من المساعدين ثم الحسابات. كل حساب بيظهر معاه خطته، واستهلاك الـ 5 ساعات والأسبوع، ومواعيد التجديد، ورصيد الـ Reset. الاستهلاك محتاج Node.js.

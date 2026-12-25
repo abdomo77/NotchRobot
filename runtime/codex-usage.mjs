@@ -75,7 +75,7 @@ try {
       child.stdin.write(JSON.stringify({ id: m.id, error: { code: -32601, message: 'Account usage reader does not handle tool requests.' } }) + '\n');
     }
   });
-  await rpc('initialize', { clientInfo: { name: 'notchrobot_usage', title: 'NotchRobot account usage', version: '2.6' } });
+  await rpc('initialize', { clientInfo: { name: 'notchrobot_usage', title: 'NotchRobot account usage', version: '2.7' } });
   child.stdin.write(JSON.stringify({ method: 'initialized', params: {} }) + '\n');
   finish(normalize(await rpc('account/rateLimits/read')));
 } catch (error) {
