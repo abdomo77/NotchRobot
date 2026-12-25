@@ -11,64 +11,79 @@
   <a href="https://github.com/abdomo77/NotchRobot/stargazers"><img src="https://img.shields.io/github/stars/abdomo77/NotchRobot?style=flat-square&labelColor=161b22&color=39d0d8" alt="GitHub stars"></a>
 </p>
 
-**A little robot that lives in your MacBook's notch — and keeps an eye on Claude Code and Codex CLI for you.**
+**A small character that lives in your MacBook's notch and keeps an eye on Claude Code and Codex CLI for you.**
 
 [Download](https://github.com/abdomo77/NotchRobot/releases/latest) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [العربي](#بالعربي)
 
-<img src="docs/1-demo-en.gif" width="800" alt="A Claude Code permission card opens in the notch, is approved, and the session continues">
-
 </div>
 
----
-
-## Why NotchRobot?
-
-[Vibe Notch](https://github.com/farouqaldori/vibe-notch) also offers notch permission approvals and session monitoring. Choose NotchRobot for multi-step question cards answered in the notch, 5-hour and weekly plan usage with 90% and reset alerts, task progress, and Arabic RTL support alongside an English UI.
-
-## Features
-
-- **Looks like the Dynamic Island.** A pill that springs open into a rounded island, with SF Pro, iOS colors, and blur transitions.
-- **Claude Code and Codex CLI in the notch.** See their running sessions (working, waiting, or done), and click one to jump to its terminal tab (Terminal and iTerm2).
-- **Approve or deny from the notch.** When Claude or Codex asks for permission to use a tool, you can **Allow**, **Deny**, or send the request back to its normal terminal prompt without leaving what you're doing.
-- **Pause either integration.** Turn Claude Code or Codex monitoring off and back on from Settings without removing its hook setup.
-- **Answer Claude's questions.** Single-choice questions, multi-select questions, and several questions in a row (with Next / Back) all work from the notch.
-- **Account usage.** Your Claude plan's 5-hour and weekly usage, with when each one resets (Pro and Max plans). The notch warns you once when either limit reaches 90%, and tells you once when it's back.
-- **Task progress.** When Claude works through a task list, each session shows `2/4` and a progress bar, plus the task it's on now.
-- **Alerts.** A banner and a sound when Claude or Codex finishes or needs you; Claude errors also show an alert, even over fullscreen apps.
-- **Live Activities.** When a new song starts or Claude moves on to its next task, the island stretches for a few seconds to show it. The timer and Claude's task list show a progress ring next to the notch.
-- **Now playing.** Shows the current song and artwork from Spotify, Apple Music, or YouTube, with the accent color taken from the artwork. Drag the progress bar to seek.
-- **Smart clipboard.** Keeps your last 20 copies and recognizes links, emails, colors, JSON, and file paths, with a one-click action for each (open, mail, `rgb()`, format, Finder). Pin up to 5 items you paste often.
-- **Shelf and screenshots.** Drag files onto the notch to keep them handy, or press **⌃⌥S** to grab part of the screen straight onto the shelf and your clipboard.
-- **Battery.** A filling battery when you plug in, warnings at 20% and 10%, and a red battery next to the notch when it's low.
-- **Timer, clock, and date.**
-- **Your buddy, your style.** Pick a Robot, Fathy, Cat, Ghost, or Pixel character, a Dark, Glass, Neon, or Minimal notch, and one of six accent colors. Fathy has a teal-and-gold shell and a little fez; every character follows your mouse, blinks, sleeps, dances to music, and reacts to your coding sessions.
-- **Swipe between tabs.** Swipe left or right with two fingers on the trackpad while the notch is open.
-- **English and Arabic.** It follows your Mac's language, and you can switch in Settings.
-- **Welcome tour.** A short tour the first time you open it.
-- **Automatic updates.** It downloads new releases from GitHub, replaces itself, and reopens. You can turn this off in Settings.
-
-See the [changelog](CHANGELOG.md) for what's new in each version.
-
 <p align="center">
-  <img src="docs/4-sessions-en.png" width="49%" alt="Claude sessions with account usage and task progress">
-  <img src="docs/3-question-en.png" width="49%" alt="Answering Claude's question from the notch">
-</p>
-<p align="center">
-  <img src="docs/2-permission-en.png" width="60%" alt="Approving a tool from the notch">
+  <img src="docs/home-en.png" width="70%" alt="The open notch: clock, battery, current song, and Dot">
 </p>
 
-## Feature showcase
+> [!NOTE]
+> This page describes the code on `main`. Items under **Unreleased** in the [changelog](CHANGELOG.md), such as Dot, voice chat, and Codex accounts, are not in the v2.6 download yet. [Build from source](#build-from-source) to try them.
+
+## What it does
+
+### Follows your coding sessions
+
+- **Claude Code and Codex CLI together.** See which sessions are working, waiting, or done. Click one to jump to its Terminal or iTerm2 tab.
+- **Approve from the notch.** Allow or deny a tool request, or send it back to the terminal.
+- **Answer Claude's questions.** Single choice, multiple choice, and several questions in a row.
+- **Plan usage.** Claude's 5-hour and weekly usage with reset times, an alert at 90%, and another when the limit resets.
+- **Task progress.** Each Claude session shows its current task and a progress bar.
+- **Codex accounts.** Save several accounts, switch between them, and see each one's usage. [Details](#switch-codex-accounts-from-the-notch)
+- **Keep the Mac awake.** Optional: no idle sleep, display sleep, or automatic lock while a session is working. Closing the lid or choosing Sleep still works as usual.
 
 <p align="center">
-  <img src="docs/6-1-showcase-rtl.png" width="100%" alt="NotchRobot feature showcase with Arabic captions, read right to left: collapsed notch, home, Claude sessions, permission approval, usage warning, music, clipboard history and file shelf">
+  <img src="docs/sessions-en.png" width="49%" alt="Sessions page with plan usage and task progress">
+  <img src="docs/question-en.png" width="49%" alt="Answering Claude's question from the notch">
 </p>
+<p align="center">
+  <img src="docs/permission-en.png" width="60%" alt="Approving a Bash command from the notch">
+</p>
+
+### Handles everyday things
+
+- **Now playing.** Song, artwork, and a seek bar for Spotify, Apple Music, and YouTube.
+- **Smart clipboard.** Your last 20 copies, with quick actions for links, emails, colors, JSON, and file paths. Pin up to 5.
+- **Shelf and screenshots.** Drop files on the notch to keep them handy, or press **⌃⌥S** to capture part of the screen.
+- **Timer, clock, and battery alerts.**
+
+<p align="center">
+  <img src="docs/clipboard-en.png" width="60%" alt="Clipboard page with a pinned item and quick actions">
+</p>
+
+### Has a character
+
+**Dot** follows your mouse, blinks, naps, dances to music, and reacts to your sessions. Choose one of six colors, a Dark, Glass, Neon, or Minimal notch, and whether Dot makes sounds.
+
+The interface is in English and Arabic, with full right-to-left layout. Swipe with two fingers to move between pages.
+
+## Talk to Dot (experimental)
+
+Press **⌃⌥L** for a live voice conversation through Gemini Live. Dot speaks Egyptian Arabic by default; a more formal Jarvis style is also available.
+
+**Setup:** copy your own Gemini API key, then choose **Paste key** in **Settings › Voice**. The key is stored in macOS Keychain.
+
+Dot can open apps, control media and volume, type and click for you, read the page or file you're asking about, add reminders and events, and search the web. You can turn on a wake word ("Jarvis" or "Dot"), which is recognized on your Mac.
+
+Before you turn it on:
+
+- **Your voice and what Dot reads are sent to Google.** That includes pages, files, screenshots, and copied text you ask about. Hidden files and files that look like passwords or keys are refused.
+- **Messages you ask Dot to send go out without an approval card.** Deleting, buying, running scripts that change things, and pressing Return in terminals or code editors ask first.
+- **Dot remembers.** Recent conversation is kept on your Mac for 12 hours and sent to Gemini when a session starts, along with facts you asked it to remember. Clear both in **Settings › Voice**.
+- A session closes after 60 seconds of silence.
+
+**Settings › Voice** also has a **Fathy (Instinct)** switch. It controls a separate companion project that isn't part of this repository, so leave it off unless you have that project.
 
 ## Requirements
 
-- An Apple Silicon Mac for the downloadable release. A built-in notch is optional. Intel builds from source have not been verified.
-- macOS 13 Ventura or later.
-- [Claude Code](https://claude.com/claude-code), for the Claude features.
-- [Codex CLI](https://developers.openai.com/codex/cli), for Codex sessions and approval cards.
+- macOS 13 Ventura or later. A notch is optional.
+- An Apple Silicon Mac for the download. Building on Intel has not been verified.
+- [Claude Code](https://claude.com/claude-code), [Codex CLI](https://developers.openai.com/codex/cli), or both.
+- [Node.js](https://nodejs.org), only to show usage for Codex accounts.
 
 ## Install
 
@@ -87,7 +102,7 @@ See the [changelog](CHANGELOG.md) for what's new in each version.
 5. Open NotchRobot.
 6. In Codex CLI, run `/hooks` and trust the NotchRobot hooks, then restart any running `claude` or `codex` sessions.
 
-To start NotchRobot with your Mac, turn on **Open at login** in the settings tab (or on the last page of the welcome tour).
+To start NotchRobot with your Mac, turn on **Open at login** in Settings › General (or on the last page of the welcome tour).
 
 From then on, NotchRobot updates itself when a new release is out. To update by hand instead, turn off **Update automatically** in Settings and use the **Update to vX** button.
 
@@ -110,7 +125,7 @@ cd NotchRobot
 `install-hooks.sh` copies [`hook.sh`](hook.sh) and [`statusline.sh`](statusline.sh) to `~/.notchrobot/` and registers it for these Claude Code [hooks](https://docs.claude.com/en/docs/claude-code/hooks) in `~/.claude/settings.json`: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification`, `Stop`, `StopFailure`, and `PermissionRequest`. Before changing anything, it backs up your settings to `settings.json.bak-notchrobot`.
 
 - Each hook event is written to `~/.notchrobot/inbox/`, and the app picks it up from there.
-- For `PermissionRequest`, the hook waits up to 5 minutes for your answer from the notch. If you don't answer, or you press **التيرمنال**, Claude asks in the terminal as usual.
+- For `PermissionRequest`, the hook waits up to 5 minutes for your answer from the notch. If you don't answer, or you choose **Answer in Terminal**, Claude asks in the terminal as usual.
 - If NotchRobot isn't running, the hook exits immediately and Claude Code behaves exactly as before.
 
 ### Account usage
@@ -133,36 +148,88 @@ Codex requires new local hooks to be reviewed and trusted before they run. After
 
 Use the Claude and Codex switches in Settings to pause either integration. This leaves its hook configuration in place and stops NotchRobot from receiving its events until re-enabled.
 
-Codex account usage and task lists are not included; the existing usage and task-progress displays come from Claude Code.
+### Switch Codex accounts from the notch
+
+<p align="center">
+  <img src="docs/accounts-en.png" width="60%" alt="Codex accounts page with 5-hour and weekly usage">
+</p>
+
+Open **Assistants › Accounts**.
+
+- **Save current** stores the Codex account you're signed in to.
+- **Add account** opens Codex sign-in in your browser. Your current login doesn't change.
+- **Select an account** to switch to it. Finish running Codex tasks first, then reopen any open CLI, IDE, or Codex app sessions.
+- **The minus button** forgets the saved copy without signing you out.
+
+Each account shows its plan, 5-hour and weekly usage, reset times, and **Reset bank** (earned resets and when they expire). Usage refreshes every two minutes while the page is open. Reading it doesn't start a model turn or spend a reset.
+
+Saved accounts are kept in macOS Keychain. Switching replaces only `auth.json` in `CODEX_HOME` (normally `~/.codex`), so Codex must use file credential storage; the `keyring`, `auto`, and `ephemeral` settings aren't supported. Your browser's ChatGPT login is separate.
 
 ## Permissions
 
-- **Automation**: used to find the right Terminal or iTerm2 tab, and to read the YouTube tab in your browser for song artwork. macOS asks the first time.
-- **Screen Recording**: used only for **⌃⌥S** screenshots. macOS asks the first time you take one.
+macOS asks for each of these the first time a feature needs it.
 
-NotchRobot isn't notarized, so macOS may forget these permissions after an update. If screenshots or jumping to the terminal stop working, grant them again in **System Settings → Privacy & Security**.
+| Permission | Used for |
+|---|---|
+| **Automation** | Finding the right Terminal or iTerm2 tab, YouTube artwork, and Mac actions you ask Dot for |
+| **Screen Recording** | **⌃⌥S** screenshots, and letting Dot look at your screen |
+| **Microphone** | Voice conversations and the wake word |
+| **Speech Recognition** | Recognizing the wake word on your Mac |
+| **Accessibility** | Letting Dot read windows, type, and click |
+| **Reminders and Calendars** | Adding and reading them when you ask Dot |
+
+NotchRobot isn't notarized, so macOS may forget a permission after an update. If something stops working, grant it again in **System Settings → Privacy & Security**.
 
 ## Keyboard shortcuts
 
 | Shortcut | What it does |
 |---|---|
+| **⌃⌥L** | Start or end a voice conversation with Dot |
+| **⌃⌥K** | Cut Dot off mid-sentence without ending the conversation |
 | **⌃⌥S** | Screenshot part of the screen to the shelf and clipboard (press Space while selecting for a whole window) |
 
 ## Uninstall
 
-```sh
-pkill -x NotchRobot; rm -rf /Applications/NotchRobot.app ~/.notchrobot
-```
+1. If you saved Codex accounts or a Gemini key, remove them in the app first. They're stored in Keychain.
+2. Quit and delete the app and its data:
+   ```sh
+   pkill -x NotchRobot; rm -rf /Applications/NotchRobot.app ~/.notchrobot ~/Library/Logs/NotchRobot
+   ```
+3. Remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.claude/settings.json`, or restore `settings.json.bak-notchrobot`.
+4. For Codex, remove the `.notchrobot/codex-hook.sh` entries from `~/.codex/hooks.json`, or restore `hooks.json.bak-notchrobot`.
 
-Screenshots you took are kept in `~/Pictures/NotchRobot`.
+Screenshots you took stay in `~/Pictures/NotchRobot`.
 
-Then remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.claude/settings.json`, or restore `settings.json.bak-notchrobot`. For Codex, remove the `.notchrobot/codex-hook.sh` entries from `~/.codex/hooks.json`, or restore `~/.codex/hooks.json.bak-notchrobot`.
+## Similar projects
+
+[Vibe Notch](https://github.com/farouqaldori/vibe-notch) also offers permission approvals and session monitoring in the notch. NotchRobot adds multi-step question cards, plan usage alerts, task progress, and an Arabic interface.
 
 ---
 
 ## بالعربي
 
-روبوت صغير بيعيش في النوتش بتاع الماك وبيتابعلك جلسات Claude Code وCodex CLI. بيوريك الجلسات الشغالة، وينبهك لما المساعد يخلص أو يحتاجك، وتقدر توافق أو ترفض طلبات الأدوات من النوتش. وفي Claude تقدر كمان تجاوب على الأسئلة وتشوف استهلاك الحساب وتقدم المهام. وكمان فيه الأغنية الشغالة، وكليب بورد ذكي بيعرف اللينكات والألوان والـ JSON وتقدر تثبّت فيه، ورف للملفات وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية. تقدر تختار شخصيتك (روبوت، فتحي، قطة، شبح، بكسل) وشكل النوتش (غامق، زجاج، نيون، هادي) واللون. فتحي روبوت أخضر ودهبي بطربوش صغير، وبيتفاعل مع حالة جلساتك. الواجهة بالعربي والإنجليزي، وبيحدّث نفسه لوحده لما ينزل إصدار جديد. شوف كل الجديد في [الـ Changelog](CHANGELOG.md#بالعربي).
+شخصية صغيرة ساكنة في نوتش الماك، بتتابعلك جلسات Claude Code وCodex CLI وإنت شغال.
+
+> الصفحة دي بتوصف الكود اللي على `main`. اللي مكتوب تحت «قريبًا» في [الـ Changelog](CHANGELOG.md#بالعربي)، زي دوت والمحادثة الصوتية وحسابات Codex، لسه مش في نسخة v2.6 اللي بتتحمّل. لو عايز تجربه دلوقتي ابنيه من الكود.
+
+<p align="center">
+  <img src="docs/sessions-ar.png" width="49%" alt="صفحة الجلسات بالعربي">
+  <img src="docs/accounts-ar.png" width="49%" alt="صفحة حسابات Codex بالعربي">
+</p>
+
+**بيعمل إيه؟**
+- **الجلسات:** تعرف مين شغال ومين مستنيك ومين خلص، وتدوس على الجلسة تروح للتاب بتاعها.
+- **الموافقات والأسئلة:** توافق أو ترفض طلبات الأدوات، وتجاوب على أسئلة Claude من النوتش.
+- **الاستهلاك:** نسبة الـ 5 ساعات والأسبوع في Claude، وتنبيه عند 90% ولما الحد يتجدد.
+- **حسابات Codex:** تحفظ أكتر من حساب وتبدّل بينهم وتشوف استهلاك كل واحد، من **المساعدين › الحسابات**. الاستهلاك محتاج Node.js.
+- **الماك يفضل صاحي:** اختيار بيمنع النوم والقفل التلقائي طول ما فيه جلسة شغالة.
+- **كل يوم:** الأغنية الشغالة، وكليب بورد ذكي، ورف للملفات، وسكرين شوت بـ **⌃⌥S**، وتايمر، وتنبيهات البطارية.
+- **دوت:** بيتفاعل مع الماوس والموسيقى وجلساتك، وتختار لونه وشكل النوتش وأصواته.
+
+**كلّم دوت (تجريبي):** الصق مفتاح Gemini بتاعك من صفحة الصوت في الإعدادات، ودوس **⌃⌥L** واتكلم. **⌃⌥K** بيسكّته. خد بالك قبل ما تشغّله:
+- صوتك واللي دوت بيقراه (صفحات وملفات وصور شاشة) بيتبعت لـ Google.
+- الرسايل اللي بتطلب يبعتها بتتبعت على طول من غير كارت موافقة. المسح والشرا والسكريبتات اللي بتغيّر حاجة بيستنوا موافقتك.
+- آخر كلام بينكم بيتحفظ على جهازك 12 ساعة، وتقدر تمسحه من نفس الصفحة.
 
 **التسطيب:**
 1. نزّل `NotchRobot.zip` من [آخر إصدار](https://github.com/abdomo77/NotchRobot/releases/latest) وفكّه.
@@ -173,7 +240,7 @@ Then remove the `.notchrobot/hook.sh` entries and the `statusLine` from `~/.clau
 5. افتح NotchRobot.
 6. افتح Codex CLI واكتب `/hooks` ووافق على hooks بتاعة NotchRobot، وبعدها اقفل جلسات `claude` و`codex` الشغالة وافتحها تاني.
 
-السكرين شوت محتاج إذن **Screen Recording**، والماك هيطلبه أول مرة. ولأن التطبيق مش notarized، الماك ممكن ينسى الإذن بعد التحديث، فلو السكرين شوت وقف ادّيله الإذن تاني من **System Settings → Privacy & Security**.
+الماك هيطلب الأذونات أول ما كل ميزة تحتاجها. ولأن التطبيق مش notarized، ممكن ينسى إذن بعد التحديث، فادّيهوله تاني من **System Settings → Privacy & Security**.
 
 ## License
 

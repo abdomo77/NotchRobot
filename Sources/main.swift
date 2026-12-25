@@ -57,6 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.media.start()
         model.claude.watch()
         model.voice.watch()
+        model.fathy.start()
+        model.live.start()
         model.claude.poll()
         model.updates.start()
 
@@ -146,12 +148,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tickTimer = t
     }
 
-    func applicationWillTerminate(_ n: Notification) { model.media.stop() }
+    func applicationWillTerminate(_ n: Notification) {
+        model.accounts.shutdown()
+        model.live.stop()
+        model.media.stop()
+        model.keepAwake.stop()
+    }
 
     /// فتحته تاني من Launchpad أو Spotlight وهو شغّال: نوريك إنه موجود
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         model.flash(.happy, for: 2)
-        model.show(Banner(icon: "hand.wave.fill", text: tr("روبو شغّال فوق 👋 قرّب الماوس من النوتش", "Robo is up top 👋 move your mouse to the notch"), color: glow), seconds: 3)
+        model.show(Banner(icon: "hand.wave.fill", text: tr("دوت شغّال فوق، قرّب الماوس من النوتش", "Dot is up top, move your mouse to the notch"), color: glow), seconds: 3)
         return false
     }
 
@@ -160,8 +167,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let s = screen
         let menuBar = s.frame.maxY - s.visibleFrame.maxY
         if s.safeAreaInsets.top > 0, let l = s.auxiliaryTopLeftArea, let r = s.auxiliaryTopRightArea {
+            model.hasNotch = true
             model.baseSize = CGSize(width: s.frame.width - l.width - r.width + 24, height: s.safeAreaInsets.top)
         } else {
+            model.hasNotch = false
             model.baseSize = CGSize(width: 190, height: max(menuBar, 24) + 6)
         }
         let w = NotchModel.maxSize.width + margin * 2
@@ -200,8 +209,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         swipeX += e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX
         guard abs(swipeX) > 40 else { return }
         swiped = true
-        // الصوابع شمال = اللي بعده، زي تقليب الصفحات
-        model.swipeTab(swipeX < 0 ? 1 : -1)
+        // زي تقليب الصفحات: في الإنجليزي الصوابع شمال = اللي بعده، وفي العربي العكس
+        model.swipeTab((swipeX < 0) == (Lang.current == .en) ? 1 : -1)
     }
 
     func notchRect(_ size: CGSize) -> NSRect {
@@ -223,6 +232,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if now >= nextGlance {
                 look = CGPoint(x: .random(in: -0.9...0.9), y: .random(in: -0.8...0))
                 nextGlance = now.addingTimeInterval(.random(in: 0.8...1.8))
+                if Double.random(in: 0...1) < 0.20 {
+                    model.playBotSound(.glance, rateLimit: 8)
+                }
             }
         } else {
             let c = notchRect(model.size)
@@ -237,11 +249,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if model.sleepy {
                 model.sleepy = false
                 model.flash(.surprised, for: 0.9)
+                model.playBotSound(.wake)
+            } else {
+                let near = notchRect(model.size).insetBy(dx: -80, dy: -60).contains(mouse)
+                if near && Double.random(in: 0...1) < 0.12 {
+                    model.playBotSound(.fidget, rateLimit: 12)
+                }
             }
             lastMouse = mouse
             lastMove = now
         } else if !model.sleepy, mood == .idle, !model.media.isPlaying, now.timeIntervalSince(lastMove) > 45 {
             model.sleepy = true
+            model.playBotSound(.sleep)
         }
 
         // رمش
@@ -265,9 +284,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let expanded = notchRect(model.expandedSize)
         if model.demoHold || model.onboarding != nil {
             // سكريبت الـ demo أو صفحات الترحيب: النوتش يفضل مفتوح لحد ما يخلصوا
+        } else if model.live.confirm != nil, model.expanded, !model.dragging {
+            // دوت مستني موافقتك: نقفل النوتش عشان الكارت يبان وتعرف تدوس عليه
+            model.expanded = false
+            leftAt = nil
         } else if !model.expanded {
             // كارت الإذن ظاهر: منفتحش النوتش فوقه
-            if collapsed.contains(mouse), model.claude.asks.isEmpty {
+            if collapsed.contains(mouse), model.claude.asks.isEmpty, model.live.confirm == nil {
                 model.expanded = true
                 model.banner = nil
                 model.activity = nil
@@ -355,8 +378,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// --snapshot <dir>: يرسم كل حالات النوتش كصور PNG (للمراجعة من غير screen recording)
 @MainActor func snapshot(to dir: String) {
+    // Design exports must not change the user's saved theme or accent.
+    let keys = ["skin", "accent"]
+    let preferences = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+    defer {
+        for (key, value) in preferences {
+            if let value { UserDefaults.standard.set(value, forKey: key) }
+            else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        UserDefaults.standard.synchronize()
+    }
     if let i = CommandLine.arguments.firstIndex(of: "--lang"), i + 1 < CommandLine.arguments.count,
        let l = Lang(rawValue: CommandLine.arguments[i + 1]) { Lang.current = l }
+    NotchModel.previewing = true
     let m = NotchModel()
     m.battery = 76
     let tasks: [ClaudeSession.TaskItem] = [
@@ -367,15 +401,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ]
     m.claude.preview([ClaudeSession(id: "demo", cwd: "/NotchRobot", state: .working, tool: "Edit · Views.swift",
                                     pid: 0, updated: Date(), tasks: tasks)], usage: (23, 41))
+    // شباك حقيقي مش ظاهر: الـ ScrollView وحركات Core Animation مبيترسموش بـ ImageRenderer
     func save(_ name: String) {
-        let v = NotchView(m: m).frame(width: NotchModel.maxSize.width + 20, height: m.size.height + 10)
-            .background(Color(white: 0.85))
-        let r = ImageRenderer(content: v)
-        r.scale = 2
-        guard let img = r.nsImage, let tiff = img.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        m.dot.reset(m.mood, expanded: m.expanded)
+        let size = CGSize(width: NotchModel.maxSize.width + 40, height: m.size.height + 24)
+        let v = NotchView(m: m).frame(width: size.width, height: size.height).background(Color(white: 0.85))
+        var image: CGImage?
+        do {
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+            let host = NSHostingView(rootView: v)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            host.displayIfNeeded()
+            guard let layer = host.layer,
+                  let ctx = CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            // الـ hosting view مقلوب (الصفر فوق)
+            ctx.translateBy(x: 0, y: size.height * 2)
+            ctx.scaleBy(x: 2, y: -2)
+            layer.render(in: ctx)
+            window.contentView = nil
+            image = ctx.makeImage()
+        }
+        guard let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
         try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
     }
+    filmstrips(to: dir)
+    m.accounts.preview([.init(id: "a", email: "one@example.com", workspace: "workspace-1234567"),
+                        .init(id: "b", email: "two@example.com", workspace: "workspace-7654321")],
+                       usage: ["a": .init(windows: [.init(usedPercent: 34, windowDurationMins: 300, resetsAt: Date().timeIntervalSince1970 + 7000),
+                                                    .init(usedPercent: 92, windowDurationMins: 10080, resetsAt: Date().timeIntervalSince1970 + 300000)],
+                                          resetCount: 1, plan: "plus")])
+    m.activity = nil
+    m.accentChoice = .orange
     save("collapsed")
     m.timerEnd = Date().addingTimeInterval(754)
     m.banner = Banner(icon: "checkmark.circle.fill", text: tr("كلود خلص في NotchRobot ✨", "Claude finished in NotchRobot ✨"), color: .green)
@@ -424,17 +484,139 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     save("tab-clipboard-smart")
 
     m.tab = .style
-    for b in Buddy.allCases {
-        m.buddy = b
-        for sk in Skin.allCases { m.skin = sk; save("style-\(b)-\(sk)") }
-    }
+    for sk in Skin.allCases { m.skin = sk; save("style-\(sk)") }
     m.skin = .dark
-    m.accentChoice = .pink
-    m.buddy = .cat
-    save("style-accent-pink")
-    m.accentChoice = .cyan
-    m.buddy = .robot
+    for a in Accent.allCases { m.accentChoice = a; save("accent-\(a)") }
+    m.accentChoice = .orange
+    m.expanded = false
+    m.claude.preview([])
+    m.activity = nil
+    for a in Accent.allCases { m.accentChoice = a; save("rest-\(a)") }
+    m.accentChoice = .orange
+    m.expanded = true
+    m.tab = .claude; save("tab-claude-empty")
+    // الصفحات وهي مليانة على الآخر
+    let states: [ClaudeSession.State] = [.working, .waiting, .done, .idle]
+    m.claude.preview(states.enumerated().map { i, st in
+        ClaudeSession(id: "s\(i)", cwd: "/project-\(i)", state: st, tool: "Edit · Views.swift", pid: 0, updated: Date(), tasks: tasks)
+    })
+    save("full-claude")
+    m.claude.preview([])
+    m.media.preview(NowPlaying(title: tr("أغنية اسمها طويل شوية عشان نشوف القص بيبقى فين", "A song with quite a long title to see where it cuts off"),
+                               artist: tr("المغني", "Artist"), bundle: nil, duration: 215, elapsed: 80, timestamp: Date(), rate: 1, playing: true), accent: .pink)
+    m.activity = nil; m.expanded = true
+    m.tab = .music; save("full-music")
+    m.tab = .home; save("full-home")
+    m.expanded = false; save("full-collapsed-music"); m.expanded = true
+    m.media.preview(nil, accent: nil)
+    m.activity = nil
+    m.shelf.preview(["Applications", "Library", "System", "Users", "bin", "usr"].map { URL(fileURLWithPath: "/" + $0) })
+    m.tab = .shelf; save("full-shelf")
+    m.dragging = true; save("full-shelf-drop"); m.dragging = false
+    // شاشة فيها كاميرا حقيقية
+    m.hasNotch = true
+    m.baseSize = CGSize(width: 209, height: 32)
+    m.tab = .home; save("notch-home")
+    m.expanded = false; m.timerEnd = Date().addingTimeInterval(754); save("notch-collapsed")
+    m.timerEnd = nil
+    m.hasNotch = false
+    m.expanded = true
     for p in 0..<OnboardingView.pages { m.onboarding = p; save("onboarding-\(p)") }
+}
+
+/// شريط فريمات لكل حركة، بزمن ثابت: الصورة الواقفة مبتبيّنش الأنيميشن
+@MainActor func filmstrips(to dir: String) {
+    func strip(_ name: String, from: Mood, large: Bool = true, every: Double = 1.0 / 20, frames: Int = 16,
+               _ act: @escaping (DotRig) -> Void) {
+        let rig = DotRig()
+        rig.reset(from, expanded: large)
+        for _ in 0..<60 { rig.step(1.0 / 60) }
+        act(rig)
+        var poses: [DotPose] = []
+        for _ in 0..<frames { poses.append(rig.pose); rig.step(every) }
+        let v = HStack(spacing: 0) {
+            ForEach(0..<frames, id: \.self) { i in
+                Canvas { ctx, size in DotArt.draw(poses[i], color: Accent.orange.color, in: ctx, size: size) }
+                    .frame(width: 84, height: 84)
+            }
+        }
+        .background(Color.black)
+        let renderer = ImageRenderer(content: v); renderer.scale = 1.4
+        guard let cg = renderer.cgImage,
+              let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("film-\(name).png"))
+    }
+    strip("01-blink", from: .idle, every: 1.0 / 50) { $0.play(.blink) }
+    strip("02-happy", from: .idle) { $0.set(.happy) }
+    strip("03-sleep", from: .idle, every: 0.09) { $0.set(.sleepy) }
+    strip("04-wake", from: .sleepy, every: 0.08) { $0.set(.surprised) }
+    strip("05-think", from: .idle) { $0.set(.thinking); $0.look = CGPoint(x: 0.8, y: -0.6) }
+    strip("06-alert", from: .thinking) { $0.set(.alert) }
+    strip("07-listen", from: .idle) { $0.set(.listening); $0.level = 0.8 }
+    strip("08-talk", from: .listening) { $0.set(.talking); $0.level = 0.7 }
+    strip("09-dance", from: .idle, every: 0.06) { $0.dancing = true }
+    strip("10-travel", from: .idle) { $0.play(.travel) }
+}
+
+/// --motion <dir>: بيشغّل النوتش في شباك صغير من غير أي خدمات، يقيس استهلاك المعالج في كل حالة
+/// ويصوّر دوت وهو بينتقل من المقفول للمفتوح
+@MainActor func motionCheck(to dir: String) {
+    NotchModel.previewing = true
+    let m = NotchModel()
+    let size = CGSize(width: NotchModel.maxSize.width + 40, height: NotchModel.maxSize.height)
+    let window = NSPanel(contentRect: CGRect(origin: CGPoint(x: 20, y: 20), size: size),
+                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    window.level = .floating
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    window.ignoresMouseEvents = true
+    let host = NSHostingView(rootView: NotchView(m: m))
+    window.contentView = host
+    window.orderFrontRegardless()
+    func spin(_ t: Double) { RunLoop.main.run(until: Date().addingTimeInterval(t)) }
+    func cpu() -> Double {
+        var u = rusage(); getrusage(RUSAGE_SELF, &u)
+        return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+    }
+    func measure(_ name: String, _ t: Double = 3) {
+        spin(1.5)
+        let c = cpu(), d = Date()
+        spin(t)
+        print(String(format: "%@: %.1f%% CPU, resting=%@", name, (cpu() - c) / Date().timeIntervalSince(d) * 100, "\(m.dot.resting)"))
+    }
+    // مع Reduce Motion كل مود لازم يغيّر الوش على طول
+    let still = DotRig()
+    still.reduceMotion = true
+    var frames = 0
+    still.onFrame = { frames += 1 }
+    for mood in [Mood.happy, .sleepy, .idle, .alert, .thinking, .surprised, .listening, .talking, .sleepy, .alert] {
+        let before = (still.pose.v, frames)
+        still.set(mood)
+        print("reduce motion → \(mood): \(still.pose.v != before.0 && frames > before.1 && still.resting ? "ok" : "FAILED")")
+    }
+    measure("collapsed idle")
+    m.transient = .thinking; measure("collapsed thinking")
+    m.transient = .sleepy; measure("collapsed sleepy")
+    m.transient = nil; m.dot.dancing = true; measure("collapsed dancing"); m.dot.dancing = false
+    spin(1.5)
+    for (name, open) in [("open", true), ("close", false)] {
+        m.expanded = open
+        for i in 0..<12 {
+            spin(0.05)
+            guard let layer = host.layer?.presentation() ?? host.layer,
+                  let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+            ctx.setFillColor(gray: 0.85, alpha: 1); ctx.fill(CGRect(origin: .zero, size: size))
+            ctx.translateBy(x: 0, y: size.height); ctx.scaleBy(x: 1, y: -1)
+            layer.render(in: ctx)
+            if let cg = ctx.makeImage() {
+                try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%@-%02d.png", name, i)))
+            }
+        }
+        if open { measure("expanded idle") }
+    }
+    measure("collapsed again")
 }
 
 /// لازم تتحسب قبل أي حاجة تقرا Lang.current (هي اللي بتكتب "lang" أول مرة)
@@ -446,6 +628,14 @@ if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLi
     MainActor.assumeIsolated { snapshot(to: CommandLine.arguments[i + 1]) }
     exit(0)
 }
+
+if let i = CommandLine.arguments.firstIndex(of: "--motion"), i + 1 < CommandLine.arguments.count {
+    MainActor.assumeIsolated { motionCheck(to: CommandLine.arguments[i + 1]) }
+    exit(0)
+}
+
+// تجهيز قراية النص من الصور (التطبيق بيشغّل نفسه كده في الخلفية)
+if CommandLine.arguments.contains("--warm-ocr") { exit(TextInImage.warmed() ? 0 : 1) }
 
 // نسخة تانية شغّالة (مثلاً واحدة من /Applications وواحدة من فولدر المشروع): نصحّيها ونقفل
 if let other = NSRunningApplication.runningApplications(withBundleIdentifier: "com.gendy.notchrobot")

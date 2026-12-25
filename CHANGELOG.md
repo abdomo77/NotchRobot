@@ -5,7 +5,14 @@ All notable changes to NotchRobot. [العربي](#بالعربي)
 ## Unreleased
 
 ### New
-- **Fathy.** A new selectable buddy with a teal-and-gold shell and a little fez. He shares the existing expressions and reactions to sessions, music, and mouse movement.
+- **Talk to Dot (experimental).** Press **⌃⌥L** for a live voice chat in Egyptian Arabic through Gemini Live, using your own API key (stored in Keychain). Dot can open apps, change the volume, start a timer, and look at your screen. It can also read the full page or window in front of you, your files (text, PDF, Word, pictures), web links, and what you copied. What it reads is sent to Gemini; hidden files and files that look like passwords or keys are refused. It remembers your recent conversation between sessions for 12 hours (kept on your Mac, sent to Gemini when a session starts). Messages you ask it to send go out right away without an approval card; deleting, buying, running scripts, and pressing Return in terminals or code editors still ask. Sessions close after 60 seconds of silence.
+- **Easier to interrupt.** Media pauses while you talk to Dot and resumes afterwards (can be turned off). Dot lowers its voice when you start speaking, and **⌃⌥K** cuts it off. An experimental setting uses echo cancellation while waiting for the wake word.
+- **Codex accounts.** Save several Codex accounts and switch between them from Assistants › Accounts. Each one shows its plan, 5-hour and weekly usage, reset times, and Reset bank. Usage needs Node.js.
+- **Keep awake during active sessions.** An option in Settings › General prevents idle sleep, display sleep, and automatic locking while a Claude or Codex session is working.
+- **Mascot sounds.** Added micro-interaction sound effects for Dot: light giggles and chuckles when poked, bouncy pops, subtle fidgets and curious glances while thinking or idle, waking up stretches, sleepy sighs, and celebration chimes. Includes full settings toggle and preview controls.
+- **One character: Dot.** Dot replaces the character picker. The motion is rebuilt on springs, so moods blend into each other, and Dot walks between the closed and open notch. Drawing stops when Dot is at rest. Dot takes the accent color you picked, and the app icon now shows Dot too.
+- **Four sections.** Home, Assistants, Files, and Settings replace the row of nine icons, each with named pages. Settings is split into Look, Voice, Sounds, and General.
+- **Real-notch layout.** On Macs with a camera notch, Dot and the badges stay beside the camera instead of behind it.
 
 ## v2.6
 
@@ -83,7 +90,14 @@ First public release.
 ## بالعربي
 
 ### قريبًا
-- **فتحي:** شخصية جديدة للاختيار، بجسم أخضر ودهبي وطربوش صغير. بيتفاعل بتعبيرات الروبوت وحركاته مع الجلسات والموسيقى وحركة الماوس.
+- **كلّم دوت (تجريبي).** دوس **⌃⌥L** واتكلم بالمصري مع Gemini Live بالمفتاح بتاعك (بيتحفظ في Keychain). بيفتح برامج، ويغيّر الصوت، ويشغّل تايمر، ويبص على شاشتك. وبيقرا كمان الصفحة أو الشباك اللي قدامك كله، وملفاتك (نص وPDF وWord وصور)، واللينكات، واللي نسخته. اللي بيقراه بيتبعت لـ Gemini، والملفات المخفية أو اللي شكلها باسوردات أو مفاتيح بيرفضها. وبيفتكر آخر كلام بينكم بين الجلسات لمدة 12 ساعة (على جهازك، وبيتبعت لـ Gemini أول كل جلسة). الرسايل اللي بتطلب يبعتها بتتبعت على طول من غير كارت موافقة؛ المسح والشرا والسكريبتات وEnter في التيرمنال وبرامج الكود لسه بيستنوا موافقتك. الجلسة بتقفل بعد 60 ثانية سكوت.
+- **مقاطعة أسهل.** الفيديو والأغاني بتقف وإنت بتكلّم دوت وبترجع بعدها (وتقدر تقفل ده). دوت بيوطّي صوته لما تبدأ تتكلم، و**⌃⌥K** بيسكّته فورًا. وفيه اختيار تجريبي لعزل الصدى وقت انتظار النداء.
+- **حسابات Codex:** احفظ أكتر من حساب Codex وبدّل بينهم من المساعدين ثم الحسابات. كل حساب بيظهر معاه خطته، واستهلاك الـ 5 ساعات والأسبوع، ومواعيد التجديد، ورصيد الـ Reset. الاستهلاك محتاج Node.js.
+- **الماك يفضل صاحي:** اختيار في الإعدادات › عام بيمنع النوم وقفل الشاشة التلقائي طول ما فيه جلسة Claude أو Codex شغالة.
+- **أصوات دوت:** ضحكة خفيفة وكركرة لطيفة لما تدوس عليه، أصوات حركات ميكرو ولفتات نظرة فضولية، صحيان ونشاط وتثاؤب نوم هادي، ونغمات احتفال وفرحة مع إمكانية التجربة والتحكم من الإعدادات.
+- **شخصية واحدة: دوت.** بدل قايمة الشخصيات. الحركة اتعملت من جديد بـ springs، فكل مود بيدخل في اللي بعده من غير قطع، ودوت بيمشي من النوتش المقفول لمكانه جوه. الرسم بيقف لما دوت يستقر. لونه هو اللون اللي انت مختاره، وأيقونة التطبيق بقت دوت كمان.
+- **أربع أقسام:** الرئيسية، المساعدين، الملفات، والإعدادات بدل صف التسع أيقونات، وكل قسم صفحاته بأساميها. والإعدادات اتقسمت: الشكل، الصوت والنداء، التنبيهات، وعام.
+- **الشاشات اللي فيها كاميرا:** دوت والعلامات بيقفوا جنب الكاميرا مش وراها.
 
 ### v2.6
 - **دعم Codex CLI:** متابعة جلساته جنب Claude Code، وتنبيهات الانتهاء وطلبات الموافقة، والسماح أو الرفض من النوتش.

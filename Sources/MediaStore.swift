@@ -17,10 +17,35 @@ struct NowPlaying: Equatable {
     }
 }
 
+/// فاكر إيه اللي وقفناه بنفسنا
+struct MediaHold {
+    private var title: String?
+    private var bundle: String?
+    /// القراية بتيجي كل ثانية، فأول «شغّال» بعد الوقف ممكن تكون قديمة
+    private var stopped = false
+
+    mutating func begin(_ i: NowPlaying) { title = i.title; bundle = i.bundle; stopped = false }
+    mutating func forget() { title = nil }
+
+    mutating func saw(_ i: NowPlaying) {
+        guard title != nil else { return }
+        if !i.playing { stopped = true } else if stopped { title = nil }   // المستخدم شغّله بنفسه
+    }
+
+    /// نكمّل التشغيل؟
+    mutating func end(_ i: NowPlaying?) -> Bool {
+        defer { title = nil }
+        guard let title, let i else { return false }
+        return i.title == title && i.bundle == bundle && (!i.playing || !stopped)
+    }
+}
+
 /// بيقرا الأغنية الشغالة من أي تطبيق (Spotify / Music / YouTube في المتصفح…)
 /// عن طريق helper جوه /usr/bin/perl لأن MediaRemote مقفولة على التطبيقات العادية
 final class MediaStore: ObservableObject {
     @Published private(set) var info: NowPlaying?
+    /// بيانات تجريبية لصور المراجعة
+    func preview(_ i: NowPlaying?, accent c: Color?) { info = i; accent = c }
     @Published private(set) var artwork: NSImage? {
         didSet { accent = artwork.flatMap(Self.vividColor) }
     }
@@ -97,6 +122,7 @@ final class MediaStore: ObservableObject {
             artwork = nil
             fetchYouTubeArtwork(title: new.title, bundle: new.bundle)
         }
+        hold.saw(new)
         if new != info { info = new }
     }
 
@@ -209,12 +235,35 @@ final class MediaStore: ObservableObject {
 
     private var seekedAt: Date?
 
-    enum Command: Int { case toggle = 2, next = 4, previous = 5 }
+    enum Command: Int { case play = 0, pause = 1, toggle = 2, next = 4, previous = 5 }
 
     func send(_ c: Command) {
         guard let dylib else { return }
         try? makeProcess(mode: String(c.rawValue), dylib: dylib).run()
     }
+
+    // MARK: الوقف المؤقت وإنت بتكلّم دوت
+
+    static var pausesForLive: Bool {
+        get { UserDefaults.standard.object(forKey: "livePauseMedia") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "livePauseMedia") }
+    }
+
+    private var hold = MediaHold()
+
+    /// المحادثة بدأت: نوقف اللي شغّال عشان المايك يسمعك إنت
+    func holdForLive() {
+        guard Self.pausesForLive, let i = info, i.playing else { return }
+        hold.begin(i)
+        send(.pause)
+    }
+
+    /// المحادثة خلصت: نكمّل بس لو إحنا اللي وقفناه ولسه واقف
+    func releaseHold() {
+        if hold.end(info) { send(.play) }
+    }
+
+    func forgetHold() { hold.forget() }
 
     /// يودّي الأغنية لثانية معينة. بنحدّث الشريط على طول من غير ما نستنى التطبيق يرد
     func seek(to seconds: Double) {

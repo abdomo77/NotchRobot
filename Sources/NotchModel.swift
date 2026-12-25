@@ -4,19 +4,64 @@ import IOKit.ps
 import ServiceManagement
 import SwiftUI
 
-enum Mood { case idle, happy, sleepy, surprised, thinking, alert, listening }
+enum Mood { case idle, happy, sleepy, surprised, thinking, alert, listening, talking }
 
+/// الصفحات. الترتيب هو ترتيب السحب بصباعين، والأقسام متجمّعة ورا بعض
 enum Tab: CaseIterable {
-    case home, music, claude, clipboard, shelf, timer, style, settings
+    case home, music, timer, claude, accounts, clipboard, shelf, style, voice, sounds, settings
+
+    var title: String {
+        switch self {
+        case .home: return tr("النهارده", "Today")
+        case .music: return tr("المزيكا", "Music")
+        case .timer: return tr("التايمر", "Timer")
+        case .claude: return tr("الجلسات", "Sessions")
+        case .accounts: return tr("الحسابات", "Accounts")
+        case .clipboard: return tr("المنسوخ", "Clipboard")
+        case .shelf: return tr("الرف", "Shelf")
+        case .style: return tr("الشكل", "Look")
+        case .voice: return tr("الصوت والنداء", "Voice")
+        case .sounds: return tr("التنبيهات", "Sounds")
+        case .settings: return tr("عام", "General")
+        }
+    }
+
+    var area: Area { Area.allCases.first { $0.tabs.contains(self) } ?? .home }
+
+    /// صفحة زحمة: دوت بيطلع في الركن فوق ويسيب العرض كله للمحتوى
+    var dense: Bool {
+        switch self {
+        case .home, .music, .timer, .shelf, .style: return false
+        case .claude, .accounts, .clipboard, .voice, .sounds, .settings: return true
+        }
+    }
+}
+
+/// الأقسام الأربعة اللي فوق
+enum Area: CaseIterable {
+    case home, assistants, files, settings
+
+    var tabs: [Tab] {
+        switch self {
+        case .home: return [.home, .music, .timer]
+        case .assistants: return [.claude, .accounts]
+        case .files: return [.clipboard, .shelf]
+        case .settings: return [.style, .voice, .sounds, .settings]
+        }
+    }
+    var title: String {
+        switch self {
+        case .home: return tr("الرئيسية", "Home")
+        case .assistants: return tr("المساعدين", "Assistants")
+        case .files: return tr("الملفات", "Files")
+        case .settings: return tr("الإعدادات", "Settings")
+        }
+    }
     var icon: String {
         switch self {
         case .home: return "house.fill"
-        case .music: return "music.note"
-        case .claude: return "sparkle"
-        case .clipboard: return "doc.on.clipboard"
-        case .shelf: return "tray.fill"
-        case .timer: return "timer"
-        case .style: return "paintbrush.fill"
+        case .assistants: return "sparkle"
+        case .files: return "tray.fill"
         case .settings: return "gearshape.fill"
         }
     }
@@ -93,13 +138,19 @@ final class EyeState: ObservableObject {
 
 final class NotchModel: ObservableObject {
     let eyes = EyeState()
+    let dot = DotRig()
     let claude = ClaudeStore()
+    let accounts = CodexAccounts()
     let media = MediaStore()
     let clipboard = ClipboardStore()
     let shelf = ShelfStore()
     let voice = VoiceStore()
     let updates = UpdateStore()
     let hotkeys = Hotkeys()
+    let keepAwake = KeepAwakeStore()
+    let fathy = FathyStore()
+    let live = LiveStore()
+    let wake = WakeWord()
     private var bag = Set<AnyCancellable>()
 
     @Published var expanded = false {
@@ -116,10 +167,14 @@ final class NotchModel: ObservableObject {
             let all = Tab.allCases
             let forward = (all.firstIndex(of: tab) ?? 0) > (all.firstIndex(of: oldValue) ?? 0)
             if forward != tabForward { tabForward = forward }
+            lastTab[tab.area] = tab
         }
     }
     /// رايح للتبويب اللي بعده (يمين) ولا اللي قبله، عشان المحتوى يتزحلق من الناحية الصح
     @Published private(set) var tabForward = true
+    /// كل قسم بيفتكر آخر صفحة كنت فيها
+    private var lastTab: [Area: Tab] = [:]
+    func open(_ s: Area) { tab = lastTab[s] ?? s.tabs[0] }
     @Published var transient: Mood?
     @Published var sleepy = false
     @Published var speech: String?
@@ -144,20 +199,70 @@ final class NotchModel: ObservableObject {
         didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
     }
 
+    @Published var botSoundsOn = UserDefaults.standard.object(forKey: "botSoundsOn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(botSoundsOn, forKey: "botSoundsOn") }
+    }
+
+    @Published var botSoundVolume: Double = UserDefaults.standard.object(forKey: "botSoundVolume") as? Double ?? 0.75 {
+        didSet {
+            UserDefaults.standard.set(botSoundVolume, forKey: "botSoundVolume")
+            BotSoundPlayer.shared.volume = Float(botSoundVolume)
+        }
+    }
+
     @Published var skin = Appearance.skin {
         didSet { Appearance.skin = skin; UserDefaults.standard.set(skin.rawValue, forKey: "skin") }
-    }
-    @Published var buddy = Appearance.buddy {
-        didSet { Appearance.buddy = buddy; UserDefaults.standard.set(buddy.rawValue, forKey: "buddy") }
     }
     @Published var accentChoice = Appearance.accent {
         didSet { Appearance.accent = accentChoice; UserDefaults.standard.set(accentChoice.rawValue, forKey: "accent") }
     }
 
     var baseSize = CGSize(width: 190, height: 32)
-    static let maxSize = CGSize(width: 480, height: 300)
+    /// فيه كاميرا حقيقية في النص: مفيش حاجة تترسم وراها، ودوت بيقف على جنبها
+    var hasNotch = false
+    static let maxSize = CGSize(width: 520, height: 340)
+    /// صور المراجعة بس: من غير مايك ولا أي خدمة في الخلفية
+    static var previewing = false
 
     init() {
+        accounts.canSwitch = { [weak self] in
+            guard let self else { return false }
+            return !self.claude.sessions.contains { $0.provider == .codex && ($0.state == .working || $0.state == .waiting) }
+        }
+        accounts.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        keepAwake.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        fathy.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        live.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        live.onNotice = { [weak self] title, detail, bad in self?.liveNotice(title, detail, bad) }
+        live.onTimer = { [weak self] minutes in self?.startTimer(minutes: minutes) }
+        hotkeys.onLive = { [weak self] in self?.live.toggle() }
+        hotkeys.onHush = { [weak self] in self?.live.hush() }
+        live.onMediaCommand = { [weak self] in self?.media.forgetHold() }
+        wake.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        wake.onWake = { [weak self] persona in
+            guard let self else { return }
+            self.live.open(as: persona)
+            // الجلسة مفتحتش (مفتاح أو الحد اليومي): نرجع نسمع
+            if !self.live.active { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.wake.resume() } }
+        }
+        // الجلسة والنداء مايتخانقوش على المايك
+        live.$state.map { $0 != .off }.removeDuplicates().sink { [weak self] on in
+            guard let self else { return }
+            if on { self.wake.pause(); self.media.holdForLive() } else {
+                self.media.releaseHold()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !self.live.active { self.wake.resume() } }
+            }
+        }.store(in: &bag)
+        LiveWatches.shared.onAlert = { [weak self] title, detail in
+            self?.flash(.surprised, for: 1.2)
+            self?.show(Banner(icon: "bell.badge.fill", text: title, color: Theme.orange, detail: detail), sound: "Glass", seconds: 10)
+        }
+        if WakeWord.enabled, !Self.previewing { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.wake.resume() } }
+        claude.$sessions
+            .map { sessions in sessions.contains { $0.state == .working } }
+            .removeDuplicates()
+            .sink { [weak self] working in self?.keepAwake.update(working: working) }
+            .store(in: &bag)
         claude.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
         media.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
         clipboard.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
@@ -167,6 +272,8 @@ final class NotchModel: ObservableObject {
         updates.onNew = { [weak self] v in self?.updateAvailable(v) }
         voice.onResult = { [weak self] t in self?.voiceTyped(t) }
         voice.onError = { [weak self] t in self?.voiceFailed(t) }
+        fathy.onReply = { [weak self] t in self?.fathyReplied(t) }
+        fathy.onAlert = { [weak self] a in self?.fathyAlert(a) }
         claude.onTransition = { [weak self] s in self?.claudeChanged(s) }
         claude.onError = { [weak self] s, fatal in self?.claudeFailed(s, fatal: fatal) }
         claude.onUsageAlert = { [weak self] a in self?.usageAlert(a) }
@@ -181,8 +288,15 @@ final class NotchModel: ObservableObject {
 
     var mood: Mood {
         if let transient { return transient }
+        switch live.state {
+        case .listening: return .listening
+        case .speaking: return .talking
+        case .connecting, .working: return .thinking
+        case .off: break
+        }
         if voice.state == .listening { return .listening }
         if voice.state == .processing { return .thinking }
+        if fathy.activity == .waiting { return .thinking }
         if !claude.waiting.isEmpty { return .alert }
         if !claude.working.isEmpty { return .thinking }
         return sleepy ? .sleepy : .idle
@@ -196,10 +310,15 @@ final class NotchModel: ObservableObject {
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
+    private var flashToken = 0
+
     func flash(_ m: Mood, for t: Double = 2.5) {
         transient = m
+        // رقم لكل مرة: نفس المود مرتين ورا بعض، الأولانية متقطعش التانية
+        flashToken += 1
+        let token = flashToken
         DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in
-            if self?.transient == m { self?.transient = nil }
+            if self?.flashToken == token { self?.transient = nil }
         }
     }
 
@@ -212,6 +331,8 @@ final class NotchModel: ObservableObject {
     var rightWingWidth: CGFloat {
         var items: [CGFloat] = []
         if voice.active { items.append(30) }
+        if fathy.showsBadge { items.append(30) }
+        if live.active { items.append(30) }
         if hasAgentBadge { items.append(34) }
         if timerActive { items.append(58) }
         if media.isPlaying { items.append(20) }
@@ -220,16 +341,41 @@ final class NotchModel: ObservableObject {
         return items.reduce(0, +) + CGFloat(items.count - 1) * 6 + 10
     }
 
-    var leftWingWidth: CGFloat { media.isPlaying ? 40 : 0 }
+    var leftWingWidth: CGFloat { (hasNotch ? 34 : 0) + (media.isPlaying ? (hasNotch ? 26 : 40) : 0) }
+
+    /// النوتش متوسّط الشاشة، فمع الكاميرا الجنبين لازم يبقوا قد بعض وإلا المحتوى يدخل وراها
+    var wings: (left: CGFloat, right: CGFloat) {
+        guard hasNotch else { return (leftWingWidth, rightWingWidth) }
+        let w = max(leftWingWidth, rightWingWidth)
+        return (w, w)
+    }
+
+    /// مكان دوت وحجمه في كل وضع. واحد بس بيتنقل، مش نسختين بيتبدّلوا
+    var dotSize: CGFloat { !expanded ? 30 : onboarding == nil && tab.dense ? 36 : 92 }
+    var dotCenter: CGPoint {
+        if !expanded {
+            let w = wings
+            let x = hasNotch ? 16 + 14 : 16 + w.left + (collapsedSize.width - 32 - w.left - w.right) / 2
+            return CGPoint(x: x, y: baseSize.height / 2 + 1)
+        }
+        if onboarding == nil && tab.dense { return CGPoint(x: 44, y: headerHeight / 2 + 2) }
+        return CGPoint(x: 80, y: headerHeight + (expandedSize.height - headerHeight) / 2 - 4)
+    }
+    var dotHidden: Bool {
+        guard skin == .minimal, onboarding == nil else { return false }
+        return expanded || mood == .idle || mood == .sleepy
+    }
+    var headerHeight: CGFloat { max(baseSize.height, 32) + 10 }
 
     var collapsedSize: CGSize {
-        let w = baseSize.width + leftWingWidth + rightWingWidth
+        let w = baseSize.width + wings.left + wings.right
         if let ask = claude.asks.first, !ask.questions.isEmpty {
             // على أطول سؤال عشان النوتش ميتنططش وانت بتقلّب بين الأسئلة
             let rows = CGFloat(ask.questions.map(\.options.count).max() ?? 1)
             return CGSize(width: max(w, 480), height: baseSize.height + 108 + rows * (AskQuestion.rowHeight + 1))
         }
         if !claude.asks.isEmpty { return CGSize(width: max(w, 460), height: baseSize.height + 100) }
+        if live.confirm != nil { return CGSize(width: max(w, 460), height: baseSize.height + 100) }
         if let banner {
             return CGSize(width: max(w, banner.detail == nil ? 380 : 440),
                           height: baseSize.height + (banner.detail == nil ? 34 : 58))
@@ -239,43 +385,61 @@ final class NotchModel: ObservableObject {
     }
 
     var expandedSize: CGSize {
-        if onboarding != nil { return CGSize(width: 480, height: 230) }
-        if tab == .clipboard {
-            let rows = CGFloat(min(max(clipboard.visible.count, 1), ClipboardStore.shown))
-            return CGSize(width: 480, height: max(180, 84 + rows * 32))
+        let w = Self.maxSize.width
+        // فوق كل صفحة: الهيدر وسطر الصفحات
+        let top = headerHeight + 32
+        func page(_ h: CGFloat) -> CGSize { CGSize(width: w, height: min(Self.maxSize.height, top + h)) }
+        if onboarding != nil { return CGSize(width: w, height: headerHeight + 200) }
+        switch tab {
+        case .home, .music, .timer, .shelf, .style: return page(138)
+        case .clipboard:
+            return page(max(138, CGFloat(min(clipboard.visible.count, ClipboardStore.shown)) * 34 + 14))
+        case .claude:
+            let usage: CGFloat = claude.usage5h != nil || claude.usageWeek != nil ? 30 : 0
+            return page(max(138, CGFloat(min(claude.sessions.count, 4)) * 48 + usage + 14))
+        case .accounts, .voice, .sounds, .settings: return page(262)
         }
-        if tab == .settings { return CGSize(width: 480, height: soundsOn ? 290 : 224) }
-        if tab == .style { return CGSize(width: 480, height: 230) }
-        if tab == .claude {
-            let rows = CGFloat(min(max(claude.sessions.count, 1), 4))
-            let usage: CGFloat = claude.usage5h != nil || claude.usageWeek != nil ? 26 : 0
-            return CGSize(width: 480, height: min(Self.maxSize.height, max(180, 90 + rows * 46 + usage)))
-        }
-        return CGSize(width: 480, height: 180)
     }
 
     var size: CGSize { expanded ? expandedSize : collapsedSize }
 
-    /// لون مأخوذ من صورة الأغنية (زي الـ Dynamic Island)، وإلا السماوي بتاع روبو
+    /// لون مأخوذ من صورة الأغنية (زي الـ Dynamic Island)، وإلا السماوي بتاع دوت
     /// حاجة لازم تبان حتى في الـ fullscreen
-    var needsAttention: Bool { banner != nil || !claude.asks.isEmpty || voice.active || onboarding != nil }
+    var needsAttention: Bool { banner != nil || live.confirm != nil || !claude.asks.isEmpty || voice.active || live.active || onboarding != nil }
 
     var accent: Color { media.isPlaying || tab == .music ? media.accent ?? glow : glow }
 
     // MARK: أحداث
 
     private var lines: [String] { [
-        tr("أهلاً! أنا روبو 🤖", "Hi! I'm Robo 🤖"), tr("بيب بوب… بشتغل معاك 🔊", "Beep boop… working with you 🔊"), tr("متنساش تشرب مية 💧", "Don't forget to drink water 💧"),
-        tr("يلا نشتغل! 💪", "Let's get to work! 💪"), tr("خد بريك صغير ☕️", "Take a short break ☕️"), tr("إنت جامد النهارده 😎", "You're crushing it today 😎"),
+        tr("أهلاً! أنا دوت", "Hi! I'm Dot"), tr("معاك في كل خطوة", "With you all the way"), tr("متنساش تشرب مية", "Don't forget to drink water"),
+        tr("يلا نشتغل!", "Let's get to work!"), tr("خد بريك صغير", "Take a short break"), tr("إنت جامد النهارده", "You're crushing it today"),
     ] }
 
+    func playBotSound(_ effect: BotSoundEffect, rateLimit: TimeInterval = 0) {
+        guard soundsOn, botSoundsOn else { return }
+        BotSoundPlayer.shared.play(effect, rateLimit: rateLimit)
+    }
+
+    /// بيزيد مع كل دوسة، عشان دوت ينط حتى لو لسه مبسوط من اللي قبلها
+    @Published private(set) var pokes = 0
+
     func poke() {
+        pokes += 1
         flash(.happy, for: 2.8)
         speech = lines.randomElement()
         let token = speech
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { [weak self] in
             if self?.speech == token { self?.speech = nil }
         }
+        if soundsOn && botSoundsOn {
+            BotSoundPlayer.shared.play(.poke)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                guard let self, self.soundsOn, self.botSoundsOn else { return }
+                BotSoundPlayer.shared.playRandomChuckle()
+            }
+        }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
     func show(_ b: Banner, sound: String? = nil, seconds: Double = 4) {
@@ -305,6 +469,7 @@ final class NotchModel: ObservableObject {
             show(Banner(icon: "checkmark.circle.fill", text: tr("\(name) خلص في \(s.project) ✨", "\(name) finished in \(s.project) ✨"), color: .green,
                         detail: s.summary),
                  sound: sound(.done), seconds: s.summary == nil ? 4 : 8)
+            playBotSound(.happy, rateLimit: 4)
         default: break
         }
     }
@@ -315,6 +480,49 @@ final class NotchModel: ObservableObject {
         flash(.happy, for: 1.8)
         show(Banner(icon: "mic.fill", text: tr("سمعتك وكتبتها ✍️", "Heard you and typed it ✍️"), color: glow, detail: text),
              seconds: min(8, 3 + Double(text.count) / 25))
+    }
+
+    /// رد Instinct (عن طريق فتحي): بيظهر مكتوب في النوتش، وصوته بيشتغل من الجسر
+    private func fathyReplied(_ text: String) {
+        flash(.happy, for: 1.8)
+        show(Banner(icon: "bubble.left.fill", text: "Instinct", color: glow, detail: text),
+             seconds: min(12, 4 + Double(text.count) / 20))
+    }
+
+    private func fathyAlert(_ a: FathyStore.Alert) {
+        switch a {
+        case .waDown:
+            flash(.surprised, for: 1.2)
+            show(Banner(icon: "wifi.exclamationmark", text: tr("الواتساب فاصل", "WhatsApp disconnected"), color: Theme.red,
+                        detail: tr("كلامك مش هيوصل لـ Instinct لحد ما يرجع", "Instinct won't get your messages until it's back")),
+                 seconds: 6)
+        case .waBack:
+            show(Banner(icon: "checkmark.circle.fill", text: tr("الواتساب رجع ✅", "WhatsApp is back ✅"), color: glow), seconds: 3)
+        case .call(let app):
+            show(Banner(icon: "phone.fill", text: tr("فتحي مش سامع 📞", "Fathy paused 📞"), color: glow,
+                        detail: tr("\(app.isEmpty ? "برنامج تاني" : app) بيستخدم المايك، هرجع أسمع لما تخلص",
+                                   "\(app.isEmpty ? "Another app" : app) is using the mic; back when you're done")),
+                 seconds: 4)
+        }
+    }
+
+    private func liveNotice(_ title: String, _ detail: String?, _ bad: Bool) {
+        if bad { flash(.surprised, for: 1.2) }
+        show(Banner(icon: bad ? "exclamationmark.triangle.fill" : "waveform", text: title,
+                    color: bad ? Theme.orange : glow, detail: detail), seconds: bad ? 9 : 4)
+    }
+
+    /// المفتاح بيتقرا من الكليب بورد وبيتمسح منه ومن تاريخه
+    func pasteLiveKey() {
+        let copied = NSPasteboard.general.string(forType: .string) ?? ""
+        guard live.pasteKey() else {
+            liveNotice(tr("مش لاقي مفتاح في الكليب بورد", "No key on the clipboard"),
+                       tr("انسخه من Google AI Studio ودوس تاني", "Copy it from Google AI Studio and try again"), true)
+            return
+        }
+        clipboard.items.filter { $0.text == copied }.forEach(clipboard.remove)
+        liveNotice(tr("المفتاح اتحفظ في Keychain ✅", "Key saved in Keychain ✅"),
+                   tr("دوس ⌃⌥L واتكلم", "Press ⌃⌥L and talk"), false)
     }
 
     private func voiceFailed(_ message: String) {
@@ -446,6 +654,7 @@ final class NotchModel: ObservableObject {
         onboarding = nil
         expanded = false
         flash(.happy, for: 2)
+        playBotSound(.happy)
     }
 
     private func claudeFailed(_ s: ClaudeSession, fatal: Bool) {

@@ -1,4 +1,6 @@
-// بيرسم أيقونة التطبيق: swift icon/make_icon.swift → icon/AppIcon.icns
+// بيرسم أيقونة التطبيق من نفس رسم دوت. من فولدر المشروع:
+//   cat Sources/DotArt.swift icon/make_icon.swift > /tmp/dot_icon.swift && swift /tmp/dot_icon.swift icon
+//   iconutil -c icns icon/AppIcon.iconset -o icon/AppIcon.icns
 import AppKit
 import SwiftUI
 
@@ -9,60 +11,23 @@ struct Icon: View {
         ZStack {
             // مربع ماك بحواف ناعمة على مقاس 1024 (824 + هوامش)
             RoundedRectangle(cornerRadius: 185, style: .continuous)
-                .fill(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.03)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 185, style: .continuous)
-                    .stroke(.white.opacity(0.08), lineWidth: 4))
+                .fill(LinearGradient(colors: [Color(white: 0.19), Color(white: 0.09)], startPoint: .top, endPoint: .bottom))
                 .frame(width: 824, height: 824)
                 .shadow(color: .black.opacity(0.35), radius: 20, y: 12)
-
             // النوتش فوق
             UnevenRoundedRectangle(bottomLeadingRadius: 46, bottomTrailingRadius: 46)
                 .fill(.black)
                 .frame(width: 400, height: 92)
                 .offset(y: -366)
-
-            // راس الروبوت
-            VStack(spacing: 0) {
-                Capsule().fill(Color(white: 0.55)).frame(width: 14, height: 60)
-                Circle().fill(glow).frame(width: 40, height: 40).shadow(color: glow, radius: 18)
-                    .offset(y: -82)
-                    .frame(height: 0)
-                RoundedRectangle(cornerRadius: 130, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.11)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: 130, style: .continuous)
-                        .stroke(glow.opacity(0.35), lineWidth: 6))
-                    .frame(width: 540, height: 400)
-                    .overlay {
-                        VStack(spacing: 46) {
-                            HStack(spacing: 120) { eye; eye }
-                            Smile().stroke(glow, style: StrokeStyle(lineWidth: 22, lineCap: .round))
-                                .frame(width: 130, height: 34)
-                                .shadow(color: glow.opacity(0.9), radius: 16)
-                        }
-                        .offset(y: 16)
-                    }
+            Canvas { ctx, size in
+                var p = DotPose()
+                p.gazeY = -0.35
+                DotArt.draw(p, color: glow, in: ctx, size: size)
             }
+            .frame(width: 660 * DotArt.room, height: 660 * DotArt.room)
             .offset(y: 50)
         }
         .frame(width: 1024, height: 1024)
-    }
-
-    var eye: some View {
-        Capsule().fill(glow)
-            .overlay(Circle().fill(.white.opacity(0.85)).frame(width: 30, height: 30).offset(x: 16, y: -30))
-            .frame(width: 92, height: 124)
-            .shadow(color: glow.opacity(0.9), radius: 30)
-    }
-}
-
-struct Smile: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.midX, y: r.maxY * 1.6))
-        return p
     }
 }
 

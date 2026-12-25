@@ -13,6 +13,9 @@ final class ShelfStore: ObservableObject {
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// بيانات تجريبية لصور المراجعة، من غير حفظ
+    func preview(_ urls: [URL]) { items = urls }
+
     func add(_ urls: [URL]) {
         let new = urls.filter { u in !items.contains(u) }
         guard !new.isEmpty else { return }
